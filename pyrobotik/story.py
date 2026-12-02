@@ -11,7 +11,7 @@ robotik-story plays the story of a scenario: where the actors (people) are and w
 and speaks its JSON lines (doc/reference/story-player.md), so that a bridge to another simulator only says where
 its entities are and what its robot said, and moves the actors as the answers say.
 
-    from robotik_story import Pose, Sentence, StoryPlayer
+    from pyrobotik.story import Pose, Sentence, StoryPlayer
 
     with StoryPlayer("my_package/scenarios/greeter.scenario.yaml") as story:
         answer = story.reset(poses={"robot": Pose.from_yaw(0.0, 0.0, 0.0, 0.0)})
