@@ -6,11 +6,11 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "robotik-story"
+name = "pyrobotik"
 version = "0.1.0"
-description = "Play the story of a RobotIK scenario for another simulator"
+description = "Python for RobotIK: play the story of a scenario for another simulator"
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial" }
 
 [tool.setuptools]
-packages = ["robotik_story"]
+packages = ["pyrobotik"]

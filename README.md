@@ -1,8 +1,8 @@
-# RobotIK-Python
+# PyRobotIK
 
 Python for [RobotIK](https://github.com/Lecrapouille/Robotik). This repository holds the Python code; RobotIK keeps the C++.
 
-## robotik_story
+## pyrobotik.story
 
 A client of `robotik-story`, the RobotIK program that plays the story of a scenario (the people: where they walk, what they say) for another simulator. Pure Python, no dependency. The protocol (one JSON object per line) is described in RobotIK: `doc/reference/story-player.md`. It is the contract between the two repositories.
 
@@ -11,7 +11,7 @@ pip install -e .
 ```
 
 ```python
-from robotik_story import Pose, Sentence, StoryPlayer
+from pyrobotik.story import Pose, Sentence, StoryPlayer
 
 with StoryPlayer("my_package/scenarios/greeter.scenario.yaml", "robotik-story") as story:
     answer = story.reset(poses={"robot": Pose.from_yaw(0.0, 0.0, 0.0, 0.0)})
