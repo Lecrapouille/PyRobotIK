@@ -24,6 +24,10 @@ with StoryPlayer("my_package/scenarios/greeter.scenario.yaml", "robotik-story") 
 
 Without its path, the client takes `ROBOTIK_STORY`, then `robotik-story` on the `PATH`. A query of a mission that the story reads (`(skill_succeeded CheckIn)`) is answered by the bridge in `values`, with the term as name.
 
+## Documentation
+
+[doc/](doc/README.md): how to play a story in your simulator. [examples/](examples/): a bridge to a pretend simulator.
+
 ## Test
 
 Build RobotIK (`make` in its folder), then:
