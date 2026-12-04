@@ -2,6 +2,6 @@
 
 | Page | What it is for |
 |------|----------------|
-| [Play a story in your simulator](story-client.md) | Move the people of a RobotIK scenario in another simulator with `pyrobotik.story` |
+| [Play a scenario with your simulator](external-session.md) | Your simulator owns the physics and the time, RobotIK plays the scenario with `pyrobotik.external` |
 
-The protocol between `pyrobotik.story` and `robotik-story` is described in RobotIK: [The story player](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/story-player.md). That page is the contract between the two repositories.
+The protocol between `pyrobotik.external` and `robotik-run`/`robotik-sim --external` is described in RobotIK: [Another simulator](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/external-simulator.md). That page is the contract between the two repositories.

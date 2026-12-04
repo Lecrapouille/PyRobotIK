@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
-# The Python client of robotik-story: pure Python, no dependency. It drives
-# the robotik-story program of RobotIK (doc/reference/story-player.md).
+# The Python client of the external backend of RobotIK: pure Python, no
+# dependency. It talks to robotik-run or robotik-sim --external
+# (RobotIK: doc/reference/external-simulator.md).
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
@@ -8,7 +9,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pyrobotik"
 version = "0.1.0"
-description = "Python for RobotIK: play the story of a scenario for another simulator"
+description = "Python for RobotIK: play a scenario with another simulator"
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial" }
 
