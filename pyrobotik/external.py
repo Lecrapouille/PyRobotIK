@@ -165,7 +165,11 @@ class Session:
         self.close()
 
     def close(self) -> None:
-        """End the session; a launched host prints its report and exits."""
+        """End the session, and wait for a launched host to exit.
+
+        robotik-run exits at once and prints its report; robotik-sim stays open for its window to be looked at, and
+        exits when it is closed.
+        """
         if self._stream is not None:
             try:
                 self._stream.write('{"op": "quit"}\n')
@@ -178,10 +182,11 @@ class Session:
         process, self._process = self._process, None
         if process is not None:
             try:
-                process.wait(timeout=10.0)
-            except subprocess.TimeoutExpired:
+                process.wait()
+            except KeyboardInterrupt:
                 process.kill()
                 process.wait()
+                raise
 
     def reset(
         self,
