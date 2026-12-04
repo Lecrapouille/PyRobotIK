@@ -28,10 +28,10 @@ with Session.launch(scenario, "robotik-run") as session:
             move_person(actor.id, actor.position, actor.heading, actor.shown)
 ```
 
-1. `Session.launch` starts the host on a free port and connects. `Session(host, port)` connects to a host started apart, for example `robotik-sim scenario.yaml --external 7600` to watch the run.
+1. `Session.launch` starts the host on a free port and connects; `options` go on its command line, as `options=["--exit-with-client"]` for robotik-sim to exit with the session. `Session(host, port)` connects to a host started apart, for example `robotik-sim scenario.yaml --external 7600` to watch the run.
 2. `reset` starts the episode: the robot, the props and the actors start where your poses put them; the clock starts at 0. Send it first, and to start again.
 3. At each step of your simulator, `step` sends the time, the poses, the values and what your robot said. The answer tells where the people are and what they say.
-4. `conclude` gives the final verdict of the assertions when you stop before the scenario ends. Leaving the `with` block ends the session and waits for a launched host: robotik-run prints its report and exits; robotik-sim stays open to look at the run, and the block ends when you close its window.
+4. `conclude` gives the final verdict of the assertions when you stop before the scenario ends. Leaving the `with` block ends the session and waits for a launched host: robotik-run prints its report and exits; robotik-sim shows the verdict and stays open to look at the run, and the block ends when you close its window. A launched host that crashes raises `ExternalError` with the signal that killed it (`robotik-sim crashed (SIGSEGV; ...)`), at the next message or at the end of the block.
 
 [examples/desk_bridge.py](../examples/desk_bridge.py) is a complete bridge to a pretend simulator:
 

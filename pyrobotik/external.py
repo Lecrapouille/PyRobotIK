@@ -33,13 +33,15 @@ import math
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import threading
 import time as clock
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 __all__ = ["Actor", "Answer", "Check", "ExternalError", "Pose", "Sentence", "Session"]
@@ -47,10 +49,14 @@ __all__ = ["Actor", "Answer", "Check", "ExternalError", "Pose", "Sentence", "Ses
 # How long a launched host may take to listen, and a client to connect.
 CONNECT_TIMEOUT_S = 30.0
 CONNECT_RETRY_S = 0.1
+# How long a launched host that closed the connection may take to exit, before it is said to have left.
+EXIT_WAIT_S = 2.0
+# Exit codes of a host that ended normally: every assertion passed, or not.
+HOST_EXIT_CODES = (0, 2)
 
 
 class ExternalError(RuntimeError):
-    """The RobotIK host could not be reached, refused a message, or left."""
+    """The RobotIK host could not be reached, refused a message, left, or crashed."""
 
 
 @dataclass(frozen=True)
@@ -144,14 +150,18 @@ class Session:
         scenario: str | os.PathLike,
         executable: str | os.PathLike = "robotik-run",
         *,
+        options: Sequence[str] = (),
         timeout: float = CONNECT_TIMEOUT_S,
     ) -> Session:
-        """Start `executable` (robotik-run, or robotik-sim to watch) on `scenario` and a free port, and connect."""
+        """Start `executable` (robotik-run, or robotik-sim to watch) on `scenario` and a free port, and connect.
+
+        `options` go on its command line, as `["--exit-with-client"]` for robotik-sim to exit with the session.
+        """
         found = shutil.which(str(executable))
         if found is None:
             raise ExternalError(f"{executable} not found: give its path, or put it on the PATH")
         process = subprocess.Popen(
-            [found, str(scenario), "--external", "0"], stderr=subprocess.PIPE, text=True, bufsize=1
+            [found, str(scenario), "--external", "0", *options], stderr=subprocess.PIPE, text=True, bufsize=1
         )
         port = _listening_port(process, timeout)
         session = cls("127.0.0.1", port, timeout=timeout)
@@ -169,6 +179,9 @@ class Session:
 
         robotik-run exits at once and prints its report; robotik-sim stays open for its window to be looked at, and
         exits when it is closed.
+
+        Raises:
+            ExternalError: the launched host crashed, or exited on an error.
         """
         if self._stream is not None:
             try:
@@ -176,7 +189,10 @@ class Session:
                 self._stream.flush()
             except OSError:
                 pass  # the host left already
-            self._stream.close()
+            try:
+                self._stream.close()
+            except OSError:
+                pass  # the quit still buffered cannot be sent: the host left already
             self._socket.close()
             self._stream = None
         process, self._process = self._process, None
@@ -187,6 +203,8 @@ class Session:
                 process.kill()
                 process.wait()
                 raise
+            if process.returncode not in HOST_EXIT_CODES:
+                raise ExternalError(_ended(process))
 
     def reset(
         self,
@@ -242,13 +260,36 @@ class Session:
             self._stream.flush()
             line = self._stream.readline()
         except OSError as error:
-            raise ExternalError(f"the RobotIK host left: {error}") from error
+            raise ExternalError(self._left()) from error
         if not line:
-            raise ExternalError("the RobotIK host left")
+            raise ExternalError(self._left())
         answer = json.loads(line)
         if "error" in answer:
             raise ExternalError(f"RobotIK refused {message['op']}: {answer['error']}")
         return _answer(answer)
+
+    def _left(self) -> str:
+        """Why the host closed the connection in the middle of the session."""
+        if self._process is not None:
+            try:
+                self._process.wait(timeout=EXIT_WAIT_S)
+            except subprocess.TimeoutExpired:
+                pass
+            else:
+                return _ended(self._process)
+        return "the RobotIK host left"
+
+
+def _ended(process: subprocess.Popen[str]) -> str:
+    """How a launched host ended: the signal that killed it, or its exit code."""
+    name = Path(process.args[0]).name
+    if process.returncode < 0:
+        try:
+            killer = signal.Signals(-process.returncode).name
+        except ValueError:
+            killer = f"signal {-process.returncode}"
+        return f"{name} crashed ({killer}; its last messages are above)"
+    return f"{name} exited with code {process.returncode} (its last messages are above)"
 
 
 def _answer(answer: dict[str, Any]) -> Answer:

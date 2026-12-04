@@ -5,9 +5,11 @@
 # This file is part of RobotIK. See LICENSING.md for details.
 
 """Plays the desk_external scenario of the RobotIK tests as another simulator would: the robot says hello, the
-visitor answers; the CheckIn skill succeeds, the visitor walks to the desk. Usage: test_external_session.py
-<robotik-run> <desk_external.scenario.yaml>"""
+visitor answers; the CheckIn skill succeeds, the visitor walks to the desk. Then a host killed is named.
+Usage: test_external_session.py <robotik-run> <desk_external.scenario.yaml>"""
 
+import os
+import signal
 import sys
 from pathlib import Path
 
@@ -48,6 +50,18 @@ def main(executable: str, scenario: str) -> None:
                 raise AssertionError(f"a step was accepted: {reason}")
         after = session.step(time + 0.05).time
         assert abs(after - (time + 0.05)) < 1e-9, f"a refused step moved the time: {after}"
+
+    # A host that dies is named, with the signal that killed it, at the next message and at the close.
+    session = Session.launch(scenario, executable)
+    session.reset()
+    os.kill(session._process.pid, signal.SIGKILL)
+    for call in (lambda: session.step(0.05), session.close):
+        try:
+            call()
+        except ExternalError as error:
+            assert "crashed (SIGKILL" in str(error), error
+        else:
+            raise AssertionError("the death of the host went unnoticed")
     print("external session ok")
 
 
