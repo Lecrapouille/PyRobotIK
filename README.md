@@ -22,7 +22,7 @@ with Session.launch("my_package/scenarios/greeter.scenario.yaml", "robotik-run")
         move_person(actor.id, actor.position, actor.heading, actor.shown)
 ```
 
-`Session(host, port)` connects to a host started apart, for example `robotik-sim scenario.yaml --external 7600`.
+`Session(host, port)` connects to a host started apart, for example `robotik-sim scenario.yaml --external 7600`. `Session.launch` of an experiment plays its runs one after the other: `session.next()` tells each run (its case, seed and inputs), then None.
 
 ## Documentation
 
@@ -34,7 +34,8 @@ Build RobotIK (`make` in its folder), then:
 
 ```bash
 B=../Robotik/build/linux-gcc-debug
-python3 tests/test_external_session.py $B/bin/robotik-run ../Robotik/tests/Plugin/fixtures/scenarios_only/scenarios/desk_external.scenario.yaml
+F=../Robotik/tests/Plugin/fixtures/scenarios_only
+python3 tests/test_external_session.py $B/bin/robotik-run $F/scenarios/desk_external.scenario.yaml $F/experiments/desk_external.experiment.yaml
 ```
 
 ## Later

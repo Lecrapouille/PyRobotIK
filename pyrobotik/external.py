@@ -22,6 +22,13 @@ per line (RobotIK: doc/reference/external-simulator.md): `robotik-run --external
             for actor in answer.actors.values():
                 move_person(actor.id, actor.position, actor.heading, actor.shown)
 
+The runs of an experiment are played one after the other on one session: `next()` tells each run, then None.
+
+    with Session.launch("my_package/experiments/greeter.experiment.yaml") as session:
+        while (run := session.next()) is not None:
+            prepare_world(run.inputs)
+            answer = session.reset(poses=...)
+
 Calls block until RobotIK answers, which takes about a millisecond: an asyncio program may call them from its event
 loop.
 """
@@ -44,7 +51,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-__all__ = ["Actor", "Answer", "Check", "ExternalError", "Pose", "Sentence", "Session"]
+__all__ = ["Actor", "Answer", "Check", "ExternalError", "Pose", "Run", "Sentence", "Session"]
 
 # How long a launched host may take to listen, and a client to connect.
 CONNECT_TIMEOUT_S = 30.0
@@ -131,6 +138,19 @@ class Answer:
         return self.outcome != "running"
 
 
+@dataclass(frozen=True)
+class Run:
+    """A run to play: its rank among `count` runs, its case, its scenario, its seed, and the value of each input of
+    the scenario as text, defaults included."""
+
+    index: int
+    count: int
+    case: str
+    scenario: str
+    seed: int
+    inputs: dict[str, str]
+
+
 class Session:
     """A connection to a RobotIK host that plays a scenario with this program.
 
@@ -154,6 +174,8 @@ class Session:
         timeout: float = CONNECT_TIMEOUT_S,
     ) -> Session:
         """Start `executable` (robotik-run, or robotik-sim to watch) on `scenario` and a free port, and connect.
+
+        `scenario` may be an experiment, for robotik-run: play its runs with `next()`.
 
         `options` go on its command line, as `["--exit-with-client"]` for robotik-sim to exit with the session.
         """
@@ -206,6 +228,14 @@ class Session:
             if process.returncode not in HOST_EXIT_CODES:
                 raise ExternalError(_ended(process))
 
+    def next(self) -> Run | None:
+        """Record the run in progress and open the next one: what to prepare before its `reset`; None when every
+        run was played."""
+        run = self._exchange({"op": "next"})["run"]
+        if run is None:
+            return None
+        return Run(run["index"], run["count"], run["case"], run["scenario"], run["seed"], dict(run["inputs"]))
+
     def reset(
         self,
         *,
@@ -247,14 +277,18 @@ class Session:
         joints: Mapping[str, Mapping[str, float]] | None,
         values: Mapping[str, float] | None,
     ) -> Answer:
-        if self._stream is None:
-            raise ExternalError("the session is closed")
         if poses:
             message["poses"] = {entity: pose.message() for entity, pose in poses.items()}
         if joints:
             message["joints"] = {robot: dict(positions) for robot, positions in joints.items()}
         if values:
             message["values"] = dict(values)
+        return _answer(self._exchange(message))
+
+    def _exchange(self, message: dict[str, Any]) -> dict[str, Any]:
+        """Send a message and read its answer."""
+        if self._stream is None:
+            raise ExternalError("the session is closed")
         try:
             self._stream.write(json.dumps(message) + "\n")
             self._stream.flush()
@@ -266,7 +300,7 @@ class Session:
         answer = json.loads(line)
         if "error" in answer:
             raise ExternalError(f"RobotIK refused {message['op']}: {answer['error']}")
-        return _answer(answer)
+        return answer
 
     def _left(self) -> str:
         """Why the host closed the connection in the middle of the session."""
