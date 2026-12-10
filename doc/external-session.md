@@ -40,6 +40,31 @@ B=../Robotik/build/linux-gcc-debug
 python3 examples/desk_bridge.py $B/bin/robotik-run ../Robotik/tests/Plugin/fixtures/scenarios_only/scenarios/desk_external.scenario.yaml
 ```
 
+## The runs of an experiment
+
+`Session.launch` of an experiment (with robotik-run) plays its runs one after the other on one session. `next()` records the run in progress and tells the next one; it returns None when every run was played:
+
+```python
+with Session.launch("my_package/experiments/greeter.experiment.yaml") as session:
+    while (run := session.next()) is not None:
+        prepare_world(run.inputs)          # e.g. {"approach": "back", "host_ready": "false"}
+        answer = session.reset(poses=poses_of_all_my_models())
+        while not answer.finished:
+            answer = session.step(...)
+```
+
+A `Run` has `index` and `count`, `case` (its id in the experiment), `scenario`, `seed` (a `reset` without seed keeps it) and `inputs`: the value of each input of the scenario, as text, defaults included. Prepare your world for them before the `reset`. A run you never ask for is reported as not played, unless you asked for a run by its index: you chose your runs then, and the report holds only those you played.
+
+`runs()` lists the runs before you play any, to show them or to choose some. No run is opened yet: a `Run` of the list has `seed` None when it takes the seed of its scenario, and `inputs` holds only the values it gives. `next(index)` opens the run of `index`, again if it was played (to play a failed run again); the next `next()` opens the run that follows it:
+
+```python
+with Session.launch("my_package/experiments/greeter.experiment.yaml") as session:
+    failed = [run.index for run in session.runs() if run.inputs.get("approach") == "back"]
+    for index in failed:
+        run = session.next(index)
+        ...
+```
+
 ## What you send
 
 | Argument | Meaning |
