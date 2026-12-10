@@ -6,7 +6,8 @@
 
 """Plays the desk_external scenario of the RobotIK tests as another simulator would: the robot says hello, the
 visitor answers; the CheckIn skill succeeds, the visitor walks to the desk. Then a host killed is named. With the
-desk_external experiment, plays its two runs one after the other on one session.
+desk_external experiment, lists its two runs, plays them one after the other on one session, then the first one
+again.
 Usage: test_external_session.py <robotik-run> <desk_external.scenario.yaml> [<desk_external.experiment.yaml>]"""
 
 import os
@@ -72,6 +73,11 @@ def main(executable: str, scenario: str, experiment: str | None) -> None:
 
     if experiment is not None:
         with Session.launch(experiment, executable) as session:
+            listed = session.runs()
+            assert [(run.index, run.count, run.case, run.seed) for run in listed] == [
+                (0, 2, "desk", 1),
+                (1, 2, "desk", 2),
+            ], listed
             runs = []
             while (run := session.next()) is not None and len(runs) < 10:
                 runs.append((run, play(session)[0]))
@@ -80,6 +86,15 @@ def main(executable: str, scenario: str, experiment: str | None) -> None:
                 (1, 2, "desk", 2),
             ], runs
             assert all(answer.passed is True for _, answer in runs), runs
+            again = session.next(0)
+            assert (again.index, again.seed) == (0, 1), again
+            assert play(session)[0].passed is True
+            try:
+                session.next(2)
+            except ExternalError as error:
+                assert "no run of index 2" in str(error), error
+            else:
+                raise AssertionError("a run out of the experiment was opened")
     print("external session ok")
 
 

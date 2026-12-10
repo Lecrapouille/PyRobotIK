@@ -53,7 +53,17 @@ with Session.launch("my_package/experiments/greeter.experiment.yaml") as session
             answer = session.step(...)
 ```
 
-A `Run` has `index` and `count`, `case` (its id in the experiment), `scenario`, `seed` (a `reset` without seed keeps it) and `inputs`: the value of each input of the scenario, as text, defaults included. Prepare your world for them before the `reset`. A run you never ask for is reported as not played.
+A `Run` has `index` and `count`, `case` (its id in the experiment), `scenario`, `seed` (a `reset` without seed keeps it) and `inputs`: the value of each input of the scenario, as text, defaults included. Prepare your world for them before the `reset`. A run you never ask for is reported as not played, unless you asked for a run by its index: you chose your runs then, and the report holds only those you played.
+
+`runs()` lists the runs before you play any, to show them or to choose some. No run is opened yet: a `Run` of the list has `seed` None when it takes the seed of its scenario, and `inputs` holds only the values it gives. `next(index)` opens the run of `index`, again if it was played (to play a failed run again); the next `next()` opens the run that follows it:
+
+```python
+with Session.launch("my_package/experiments/greeter.experiment.yaml") as session:
+    failed = [run.index for run in session.runs() if run.inputs.get("approach") == "back"]
+    for index in failed:
+        run = session.next(index)
+        ...
+```
 
 ## What you send
 

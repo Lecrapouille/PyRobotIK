@@ -22,7 +22,7 @@ with Session.launch("my_package/scenarios/greeter.scenario.yaml", "robotik-run")
         move_person(actor.id, actor.position, actor.heading, actor.shown)
 ```
 
-`Session(host, port)` connects to a host started apart, for example `robotik-sim scenario.yaml --external 7600`. `Session.launch` of an experiment plays its runs one after the other: `session.next()` tells each run (its case, seed and inputs), then None.
+`Session(host, port)` connects to a host started apart, for example `robotik-sim scenario.yaml --external 7600`. `Session.launch` of an experiment plays its runs one after the other: `session.next()` tells each run (its case, seed and inputs), then None; `session.runs()` lists them first, and `session.next(index)` plays the run of an index, again if it was played.
 
 ## Documentation
 

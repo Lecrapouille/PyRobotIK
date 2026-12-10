@@ -23,6 +23,7 @@ per line (RobotIK: doc/reference/external-simulator.md): `robotik-run --external
                 move_person(actor.id, actor.position, actor.heading, actor.shown)
 
 The runs of an experiment are played one after the other on one session: `next()` tells each run, then None.
+`runs()` lists them without playing any, and `next(index)` plays the run of an index, again if it was played.
 
     with Session.launch("my_package/experiments/greeter.experiment.yaml") as session:
         while (run := session.next()) is not None:
@@ -141,13 +142,16 @@ class Answer:
 @dataclass(frozen=True)
 class Run:
     """A run to play: its rank among `count` runs, its case, its scenario, its seed, and the value of each input of
-    the scenario as text, defaults included."""
+    the scenario as text, defaults included.
+
+    In the list of `Session.runs()`, the run is not opened yet: its seed is None when it takes the one of its
+    scenario, and its inputs are only those it gives, the others taking their default."""
 
     index: int
     count: int
     case: str
     scenario: str
-    seed: int
+    seed: int | None
     inputs: dict[str, str]
 
 
@@ -228,13 +232,20 @@ class Session:
             if process.returncode not in HOST_EXIT_CODES:
                 raise ExternalError(_ended(process))
 
-    def next(self) -> Run | None:
-        """Record the run in progress and open the next one: what to prepare before its `reset`; None when every
-        run was played."""
-        run = self._exchange({"op": "next"})["run"]
-        if run is None:
-            return None
-        return Run(run["index"], run["count"], run["case"], run["scenario"], run["seed"], dict(run["inputs"]))
+    def runs(self) -> list[Run]:
+        """The runs of the scenario or of the experiment, in the order `next()` plays them, without opening any."""
+        return [_run(run) for run in self._exchange({"op": "runs"})["runs"]]
+
+    def next(self, index: int | None = None) -> Run | None:
+        """Record the run in progress and open the next one, or the run of `index` (again if it was played; the
+        next `next()` then opens the run that follows it): what to prepare before its `reset`; None when every run
+        was played.
+
+        Raises:
+            ExternalError: `index` is not the one of a run, or its run does not open.
+        """
+        run = self._exchange({"op": "next"} if index is None else {"op": "next", "index": index})["run"]
+        return None if run is None else _run(run)
 
     def reset(
         self,
@@ -324,6 +335,10 @@ def _ended(process: subprocess.Popen[str]) -> str:
             killer = f"signal {-process.returncode}"
         return f"{name} crashed ({killer}; its last messages are above)"
     return f"{name} exited with code {process.returncode} (its last messages are above)"
+
+
+def _run(run: dict[str, Any]) -> Run:
+    return Run(run["index"], run["count"], run["case"], run["scenario"], run["seed"], dict(run["inputs"]))
 
 
 def _answer(answer: dict[str, Any]) -> Answer:
