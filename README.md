@@ -4,7 +4,7 @@ Python for [RobotIK](https://github.com/Lecrapouille/Robotik). This repository h
 
 ## pyrobotik.external
 
-A client of the external backend of RobotIK: another simulator owns the physics and the time, RobotIK plays the scenario on what it sends (the people: where they walk, what they say; the assertions). Pure Python, no dependency. It talks over TCP to `robotik-run --external` (no window) or `robotik-sim --external` (to watch the run). The protocol (one JSON object per line) is described in RobotIK: `doc/reference/external-simulator.md`. It is the contract between the two repositories.
+A client of the external backend of RobotIK: another simulator owns the physics and the time, RobotIK plays the scenario on what it sends (the people: where they walk, what they say; the assertions). Pure Python, no dependency. It talks over TCP to `robotik-run --external` (no window) or `robotik-sim --external` (to watch the run). The protocol (JSON-RPC 2.0, one JSON object per line) is described in RobotIK: `doc/reference/external-simulator.md`. It is the contract between the two repositories.
 
 ```bash
 pip install -e .

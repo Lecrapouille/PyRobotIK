@@ -9,8 +9,8 @@
 
 A scenario whose physics is `backend: external` is played by RobotIK on what another simulator sends: its time, where
 its robot and its objects are, what its robot said. RobotIK runs the story (the people) and judges the assertions; the
-other simulator moves the people as the answers say. A RobotIK host listens on a TCP port and speaks one JSON object
-per line (RobotIK: doc/reference/external-simulator.md): `robotik-run --external <port>` without a window,
+other simulator moves the people as the answers say. A RobotIK host listens on a TCP port and speaks JSON-RPC 2.0, one
+JSON object per line (RobotIK: doc/reference/external-simulator.md): `robotik-run --external <port>` without a window,
 `robotik-sim --external <port>` to watch the run.
 
     from pyrobotik.external import Pose, Sentence, Session
@@ -167,6 +167,7 @@ class Session:
         self._process: subprocess.Popen[str] | None = None
         self._socket = _connect(host, port, timeout)
         self._stream = self._socket.makefile("rw", encoding="utf-8", newline="\n")
+        self._last_id = 0
 
     @classmethod
     def launch(
@@ -211,7 +212,7 @@ class Session:
         """
         if self._stream is not None:
             try:
-                self._stream.write('{"op": "quit"}\n')
+                self._stream.write(json.dumps({"jsonrpc": "2.0", "method": "quit"}) + "\n")
                 self._stream.flush()
             except OSError:
                 pass  # the host left already
@@ -234,7 +235,7 @@ class Session:
 
     def runs(self) -> list[Run]:
         """The runs of the scenario or of the experiment, in the order `next()` plays them, without opening any."""
-        return [_run(run) for run in self._exchange({"op": "runs"})["runs"]]
+        return [_run(run) for run in self._call("runs")["runs"]]
 
     def next(self, index: int | None = None) -> Run | None:
         """Record the run in progress and open the next one, or the run of `index` (again if it was played; the
@@ -244,7 +245,7 @@ class Session:
         Raises:
             ExternalError: `index` is not the one of a run, or its run does not open.
         """
-        run = self._exchange({"op": "next"} if index is None else {"op": "next", "index": index})["run"]
+        run = self._call("next", {} if index is None else {"index": index})["run"]
         return None if run is None else _run(run)
 
     def reset(
@@ -256,10 +257,10 @@ class Session:
         values: Mapping[str, float] | None = None,
     ) -> Answer:
         """Start the episode again; the actors and the props start at `poses`, the clock at 0."""
-        message: dict[str, Any] = {"op": "reset"}
+        params: dict[str, Any] = {}
         if seed is not None:
-            message["seed"] = seed
-        return self._send(message, poses, joints, values)
+            params["seed"] = seed
+        return self._send("reset", params, poses, joints, values)
 
     def step(
         self,
@@ -271,37 +272,42 @@ class Session:
         said: Iterable[Sentence] = (),
     ) -> Answer:
         """Play the scenario up to `time` (s since the reset, always forward), after the robot said `said`."""
-        message: dict[str, Any] = {"op": "step", "time": time}
+        params: dict[str, Any] = {"time": time}
         sentences = [{"speaker": s.speaker, "id": s.id, "text": s.text, "to": s.to} for s in said]
         if sentences:
-            message["said"] = sentences
-        return self._send(message, poses, joints, values)
+            params["said"] = sentences
+        return self._send("step", params, poses, joints, values)
 
     def conclude(self) -> Answer:
         """End the run now: every pending assertion gets its final verdict."""
-        return self._send({"op": "conclude"}, None, None, None)
+        return self._send("conclude", {}, None, None, None)
 
     def _send(
         self,
-        message: dict[str, Any],
+        method: str,
+        params: dict[str, Any],
         poses: Mapping[str, Pose] | None,
         joints: Mapping[str, Mapping[str, float]] | None,
         values: Mapping[str, float] | None,
     ) -> Answer:
         if poses:
-            message["poses"] = {entity: pose.message() for entity, pose in poses.items()}
+            params["poses"] = {entity: pose.message() for entity, pose in poses.items()}
         if joints:
-            message["joints"] = {robot: dict(positions) for robot, positions in joints.items()}
+            params["joints"] = {robot: dict(positions) for robot, positions in joints.items()}
         if values:
-            message["values"] = dict(values)
-        return _answer(self._exchange(message))
+            params["values"] = dict(values)
+        return _answer(self._call(method, params))
 
-    def _exchange(self, message: dict[str, Any]) -> dict[str, Any]:
-        """Send a message and read its answer."""
+    def _call(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Send a JSON-RPC request and return the `result` of its answer."""
         if self._stream is None:
             raise ExternalError("the session is closed")
+        self._last_id += 1
+        request: dict[str, Any] = {"jsonrpc": "2.0", "id": self._last_id, "method": method}
+        if params:
+            request["params"] = params
         try:
-            self._stream.write(json.dumps(message) + "\n")
+            self._stream.write(json.dumps(request) + "\n")
             self._stream.flush()
             line = self._stream.readline()
         except OSError as error:
@@ -309,9 +315,12 @@ class Session:
         if not line:
             raise ExternalError(self._left())
         answer = json.loads(line)
+        if answer.get("id") != request["id"]:
+            raise ExternalError(f"RobotIK answered another request than {method}: {line.strip()}")
         if "error" in answer:
-            raise ExternalError(f"RobotIK refused {message['op']}: {answer['error']}")
-        return answer
+            error = answer["error"]
+            raise ExternalError(f"RobotIK refused {method} ({error.get('code')}): {error.get('message')}")
+        return answer["result"]
 
     def _left(self) -> str:
         """Why the host closed the connection in the middle of the session."""
