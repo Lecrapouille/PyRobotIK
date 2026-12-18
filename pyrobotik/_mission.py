@@ -1,0 +1,245 @@
+# SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+# Copyright (c) 2020-2026 Quentin Quadrat
+#
+# This file is part of PyRobotIK. It is available under the GNU GPL v3 or,
+# for users who cannot use the GPL, under a commercial license.
+# See LICENSING.md for details.
+
+"""A scenario played in this process, step by step: read its robot, give goals to its planner, judge it. Import the
+names from `pyrobotik`, not from this module."""
+
+from __future__ import annotations
+
+import json
+import os
+from ctypes import c_void_p
+from typing import Any
+
+from . import _native
+from ._host import RobotikError
+from ._report import Check, Result
+from ._robot import RobotView
+
+__all__ = ["Mission"]
+
+#: The default step of the simulation (s).
+STEP = 0.01
+
+
+class Mission:
+    """A scenario played in this process: its robots, its skills, its planner, its assertions.
+
+    `rk.run` plays a scenario to its end in another process and gives the verdict. A `Mission` gives you the run
+    while it happens: advance it, read the joints of the robot, give a new goal to the planner, evaluate a
+    condition, then read the verdict. The library of the package of the scenario (its skills, its logic) is loaded
+    in this process.
+
+    Example:
+        >>> import pyrobotik as rk
+        >>> mission = rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
+        >>> mission.achieve("(in red_cube box)")
+        True
+        >>> mission.holds("(inside red_cube box)"), round(mission.time, 2)
+        (True, 6.17)
+        >>> mission.run().passed
+        True
+
+    Use `Mission.load(path)` to open one.
+    """
+
+    def __init__(self, handle: int, path: str):
+        self._pointer: c_void_p | None = c_void_p(handle)
+        #: The scenario file.
+        self.path = path
+        self._robot: RobotView | None = None
+
+    @classmethod
+    def load(cls, path: str | os.PathLike, *, seed: int | None = None) -> Mission:
+        """Open a scenario of a RobotIK package and start it (its clock at 0).
+
+        Args:
+            path: A scenario file of a package (a folder with a `plugin.yaml` that lists it).
+            seed: The seed of the random draws; None takes the seed of the scenario file.
+
+        Raises:
+            RobotikError: The scenario or its package does not load; the native part is not built.
+        """
+        library = _native.library()
+        handle = library.rk_simulation_open(os.fspath(path).encode(), _native.plugins_folder())
+        if not handle:
+            raise RobotikError(f"Mission.load({os.fspath(path)!r}): {_native.error()}")
+        mission = cls(handle, os.fspath(path))
+        mission.reset(seed)
+        return mission
+
+    def _handle(self) -> c_void_p:
+        if self._pointer is None:
+            raise RobotikError("the mission is closed")
+        return self._pointer
+
+    def _state(self) -> dict[str, Any]:
+        text = _native.library().rk_simulation_state(self._handle())
+        if text is None:
+            raise RobotikError(f"state: {_native.error()}")
+        return json.loads(text)
+
+    @property
+    def robot(self) -> RobotView:
+        """The robot of the scenario: `joints`, `fk`, `ik`, `pose`, as a `Robot`. With several robots: the only one
+        is required for now."""
+        if self._robot is None:
+            self._robot = RobotView(self)
+        return self._robot
+
+    @property
+    def time(self) -> float:
+        """The clock of the scenario (s since the start)."""
+        return float(self._state()["time"])
+
+    @property
+    def status(self) -> str:
+        """The state of the controller (behavior tree or planner): `"IDLE"`, `"RUNNING"`, `"SUCCESS"`,
+        `"FAILURE"`."""
+        return self._state()["status"]
+
+    @property
+    def finished(self) -> bool:
+        """True once the scenario ended: its controller ended, its `stop_when` held, or its `timeout` passed."""
+        return bool(self._state()["finished"])
+
+    @property
+    def checks(self) -> list[Check]:
+        """The verdict of each assertion so far."""
+        return [_check(c) for c in self._state()["checks"]]
+
+    def reset(self, seed: int | None = None) -> None:
+        """Start the scenario again: its clock at 0, its world as the world file says.
+
+        Args:
+            seed: The seed of the random draws; None takes the seed of the scenario file.
+        """
+        status = _native.library().rk_simulation_reset(self._handle(), -1 if seed is None else int(seed))
+        _native.check(status, "reset")
+
+    def step(self, dt: float = STEP, count: int = 1) -> bool:
+        """Advance the scenario by `count` steps of `dt` seconds, or until it ends.
+
+        Returns:
+            True when the scenario ended.
+        """
+        status = _native.library().rk_simulation_step(self._handle(), dt, count)
+        return bool(_native.check(status, "step"))
+
+    def run(self, timeout: float | None = None, dt: float = STEP) -> Result:
+        """Advance the scenario until it ends, and return its result.
+
+        Args:
+            timeout: Stop after this many seconds of the scenario and give the final verdicts; None waits for the
+                end that the scenario file sets (its `timeout`).
+            dt: The step (s).
+        """
+        if timeout is None:
+            while not self.step(dt, 1000):
+                pass
+        elif not self.step(dt, max(1, round(timeout / dt))):
+            _native.check(_native.library().rk_simulation_conclude(self._handle()), "conclude")
+        return self.result()
+
+    def achieve(self, *goals: str, timeout: float = 60.0, dt: float = STEP) -> bool:
+        """Ask the planner to reach goals, and advance the scenario until it reaches them or gives up.
+
+        The planner chooses actions of the PDDL domain of the scenario (its `controller: { planner: { domain } }`)
+        and runs the skills bound to them; it plans again when an action does not do what it should.
+
+        Args:
+            goals: PDDL literals that must all hold: `"(in red_cube box)"`, `"(not (holding gripper))"`.
+            timeout: The time allowed (s of the scenario).
+            dt: The step (s).
+
+        Returns:
+            True when the planner reached the goals (`status` is `"SUCCESS"`). The run then ends, as when the
+            controller of a scenario succeeds: `run()` gives its verdict, `reset()` starts it again.
+
+        Raises:
+            ValueError: No goal.
+            RobotikError: The run ended already, the scenario has no planner domain, a goal is not PDDL, or the
+                domain and the goal do not agree (the message of RobotIK lists the problems).
+        """
+        if not goals:
+            raise ValueError('give at least one goal, as "(in red_cube box)"')
+        state = self._state()
+        if state["finished"]:
+            raise RobotikError(
+                f"achieve: the run ended at {state['time']:g} s ({state['outcome']}): call reset() to start again"
+            )
+        library = _native.library()
+        _native.check(library.rk_simulation_achieve(self._handle(), "\n".join(goals).encode()), "achieve")
+        steps = max(1, round(timeout / dt))
+        for _ in range(steps):
+            if self.step(dt) or self.status != "RUNNING":
+                break
+        return self.status == "SUCCESS"
+
+    def evaluate(self, condition: str) -> float | None:
+        """The value of a condition of RobotIK now: `"(distance robot.tool0 red_cube)"`, `"time"`, a metric.
+
+        Returns:
+            Its value (1.0 or 0.0 for a comparison); None when it has no answer now.
+
+        Raises:
+            RobotikError: The condition does not compile (an unknown query or entity).
+        """
+        text = _native.library().rk_simulation_evaluate(self._handle(), condition.encode())
+        if text is None:
+            raise RobotikError(f"evaluate({condition!r}): {_native.error()}")
+        value = json.loads(text)
+        return float(value["value"]) if value["known"] else None
+
+    def holds(self, condition: str) -> bool:
+        """True when a condition of RobotIK holds now: `"(inside red_cube box)"`."""
+        text = _native.library().rk_simulation_evaluate(self._handle(), condition.encode())
+        if text is None:
+            raise RobotikError(f"holds({condition!r}): {_native.error()}")
+        value = json.loads(text)
+        return bool(value["known"] and value["holds"])
+
+    def result(self) -> Result:
+        """The result of the run so far: the verdicts are final once `finished` is True."""
+        state = self._state()
+        return Result(
+            scenario=state["scenario"],
+            case="default",
+            seed=int(state["seed"]),
+            inputs={},
+            passed=bool(state["passed"]),
+            outcome=state["outcome"],
+            time=float(state["time"]),
+            checks=[_check(c) for c in state["checks"]],
+            raw=state,
+        )
+
+    def close(self) -> None:
+        """Free the scenario and its library. A `with` block calls it."""
+        if getattr(self, "_pointer", None) is not None:
+            _native.library().rk_simulation_close(self._pointer)
+            self._pointer = None
+
+    def __enter__(self) -> Mission:
+        return self
+
+    def __exit__(self, *_exception: object) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        self.close()
+
+    def __repr__(self) -> str:
+        if self._pointer is None:
+            return f"Mission({self.path!r}, closed)"
+        state = self._state()
+        return f"Mission({state['scenario']!r}, time={state['time']:g}, status={state['status']!r})"
+
+
+def _check(c: dict[str, Any]) -> Check:
+    return Check(c["name"], c["phase"], c["verdict"], bool(c["ok"]), c["detail"], float(c["time"]),
+                 c.get("value"), c.get("expected", ""))

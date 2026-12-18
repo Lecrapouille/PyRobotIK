@@ -7,7 +7,9 @@
 scenario of the RobotIK tests played by a pretend simulator, and the examples of the docstrings."""
 
 import doctest
+import importlib
 import os
+from pathlib import Path
 
 import pytest
 
@@ -99,14 +101,25 @@ def test_the_session_script_still_passes(robotik_bin, desk):
                                str(desk / "experiments/desk_external.experiment.yaml"))
 
 
-@pytest.mark.parametrize("module", [pyrobotik, pyrobotik.external],
-                         ids=lambda module: module.__name__)
+NATIVE = (Path(pyrobotik.__file__).parent / "_robotik_c.so").exists()
+
+
+@pytest.mark.parametrize("module", [pyrobotik, pyrobotik.external, "pyrobotik.rl"],
+                         ids=lambda module: getattr(module, "__name__", module))
 def test_the_examples_of_the_docstrings_run(module, plugins, desk, tmp_path, monkeypatch):
     # The examples name the packages as a reader who works next to them does.
     (tmp_path / "HelloWorld").symlink_to(plugins / "HelloWorld")
     (tmp_path / "Reception").symlink_to(plugins / "Reception")
+    (tmp_path / "PickAndPlace").symlink_to(plugins / "PickAndPlace")
     (tmp_path / "scenarios_only").symlink_to(desk)
     monkeypatch.chdir(tmp_path)
+    if module == "pyrobotik.rl":
+        if not NATIVE:
+            pytest.skip("the native part is not built (bindings/build.py)")
+        pytest.importorskip("numpy")
+        module = importlib.import_module(module)
+    elif module is pyrobotik and not NATIVE:
+        pytest.skip("the native part is not built (bindings/build.py): Robot and Mission have examples")
     found = doctest.testmod(module, extraglobs={"rk": rk}, optionflags=doctest.ELLIPSIS)
     assert found.failed == 0, f"{found.failed} example(s) of {module.__name__} failed (see above)"
     assert found.attempted > 10 if module is pyrobotik else found.attempted > 0

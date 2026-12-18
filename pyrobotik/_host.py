@@ -55,7 +55,7 @@ def find(program: str | os.PathLike, executable: str | os.PathLike | None = None
     """The path of a RobotIK program (`robotik-run`, `robotik-sim`).
 
     Looked for in this order: `executable` when given (a path, or a name on the PATH); the folder that the
-    environment variable ROBOTIK_BIN names; the PATH.
+    environment variable ROBOTIK_BIN names; the PATH; the build of RobotIK that bindings/build.py used.
 
     Raises:
         RobotikError: The program is not found.
@@ -71,13 +71,23 @@ def find(program: str | os.PathLike, executable: str | os.PathLike | None = None
         if found is None:
             raise RobotikError(f"{program} not found in {BIN_VARIABLE}={folder}: build RobotIK (make in its folder)")
         return found
-    found = shutil.which(str(program))
+    found = shutil.which(str(program)) or _built_with(str(program))
     if found is None:
         raise RobotikError(
             f"{program} not found: build RobotIK (make in its folder), then set {BIN_VARIABLE} to its folder of "
             f"programs (export {BIN_VARIABLE}=<RobotIK>/build/linux-gcc-debug/bin) or put it on the PATH"
         )
     return found
+
+
+def _built_with(program: str) -> str | None:
+    """The program in the RobotIK build that bindings/build.py linked the native part with, if any."""
+    record = Path(__file__).resolve().parent / "_robotik_c.json"
+    if not record.exists():
+        return None
+    import json
+
+    return shutil.which(program, path=str(Path(json.loads(record.read_text())["build"]) / "bin"))
 
 
 def text(value: InputValue) -> str:

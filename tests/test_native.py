@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+# Copyright (c) 2020-2026 Quentin Quadrat
+#
+# This file is part of PyRobotIK. See LICENSING.md for details.
+
+"""Tests of the native part (Robot, Mission, rl), skipped when bindings/build.py was not run."""
+
+from pathlib import Path
+
+import pytest
+
+import pyrobotik as rk
+
+ARM = "robotik.robots.generic.arm6.robot_6axis"
+
+pytestmark = pytest.mark.skipif(not (Path(rk.__file__).parent / "_robotik_c.so").exists(),
+                                reason="the native part is not built (bindings/build.py)")
+
+
+@pytest.fixture
+def arm():
+    with rk.Robot(ARM) as robot:
+        yield robot
+
+
+def test_a_robot_has_named_joints(arm):
+    assert arm.joints.names == [f"joint{i}" for i in range(1, 7)] and len(arm.joints) == 6
+    assert arm.tool == "tool0" and arm.time == 0.0
+    limits = arm.joints["joint2"].limits
+    assert limits.lower < 0 < limits.upper and not arm.joints["joint2"].prismatic
+    with pytest.raises(KeyError, match="no joint 'elbow'"):
+        arm.joints["elbow"]
+
+
+def test_the_joints_go_to_their_targets(arm):
+    arm.joints.targets = [0, 0.5, 0, 1, 0, 0]
+    arm.joints.targets = {"joint1": 0.2}
+    assert arm.joints.targets == pytest.approx([0.2, 0.5, 0, 1, 0, 0])
+    arm.run(2.0)
+    assert arm.time == pytest.approx(2.0)
+    assert arm.joints.positions == pytest.approx([0.2, 0.5, 0, 1, 0, 0], abs=0.02)
+    assert arm.joints.reached(0.02)
+    with pytest.raises(ValueError, match="2 targets for 6 joints"):
+        arm.joints.targets = [0, 1]
+
+
+def test_forward_and_inverse_kinematics_agree(arm):
+    q = arm.ik(position=(0.4, 0.0, 0.5))
+    assert q is not None and len(q) == 6
+    assert arm.fk(joints=q).position == pytest.approx((0.4, 0.0, 0.5), abs=1e-3)
+    start = arm.fk()
+    assert arm.ik(position=start.position, orientation=start.orientation) is not None
+    assert arm.ik(position=(5.0, 0.0, 0.0)) is None
+    with pytest.raises(ValueError):
+        arm.ik()
+    with pytest.raises(rk.RobotikError, match="nope"):
+        arm.fk("nope")
+
+
+def test_a_missing_model_is_an_error():
+    with pytest.raises(rk.RobotikError, match="robotik.robots.none"):
+        rk.Robot("robotik.robots.none.model")
+
+
+def test_a_mission_reaches_a_goal_with_its_planner(plugins):
+    with rk.Mission.load(plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml") as mission:
+        assert mission.status == "IDLE" and mission.robot.joints.names[0] == "joint1"
+        assert mission.achieve("(in red_cube box)") and mission.status == "SUCCESS"
+        assert mission.holds("(inside red_cube box)")
+        assert mission.evaluate("(distance robot.tool0 red_cube)") is not None
+        result = mission.run()
+        assert result.passed and result.scenario == "pick_and_place_pddl"
+        with pytest.raises(rk.RobotikError, match="call reset"):
+            mission.achieve("(in red_cube box)")               # the run ended with the goal
+        mission.reset()
+        with pytest.raises(rk.RobotikError, match="not closed"):
+            mission.achieve("(in red_cube")
+
+
+def test_a_mission_plays_a_tree_and_refuses_a_goal(plugins):
+    with rk.Mission.load(plugins / "HelloWorld/scenarios/skills.scenario.yaml", seed=2) as mission:
+        with pytest.raises(rk.RobotikError, match="no planner"):
+            mission.achieve("(in a b)")
+        assert mission.step(0.01, 10) is False and mission.time == pytest.approx(0.1)
+        result = mission.run()
+        assert result.passed and result.seed == 2 and mission.finished
+
+
+def test_a_vector_env_steps_every_copy(plugins):
+    np = pytest.importorskip("numpy")
+    with rk.rl.VectorEnv(plugins / "HelloWorld/scenarios/hello.scenario.yaml", count=4, max_steps=30,
+                         observe=["time"], reward={"time": 1.0}, success=10.0) as env:
+        assert (env.num_envs, env.action_size, env.observation_size) == (4, 6, 13)
+        observations = env.reset()
+        assert observations.shape == (4, 13) and observations[0, 12] == 0.0
+        actions = np.zeros((4, 6), dtype=np.float32)
+        actions[:, 1] = 0.5
+        ended = []
+        for _ in range(45):
+            observations, rewards, terminated, truncated, infos = env.step(actions)
+            ended.append((bool(terminated.all()), bool(truncated.all()), infos[0].get("end", "")))
+        assert (False, True, "time limit") in ended                      # max_steps cuts at 30 actions (1.5 s)
+        assert observations[:, 1] == pytest.approx([0.5] * 4, abs=0.05)
+
+
+def test_an_environment_has_the_api_of_gymnasium(plugins):
+    pytest.importorskip("numpy")
+    env = rk.rl.Environment(plugins / "HelloWorld/scenarios/hello.scenario.yaml", max_steps=10)
+    observation, info = env.reset(seed=3)
+    assert observation.shape == (12,) and info == {}
+    observation, reward, terminated, truncated, info = env.step(env.action_low * 0)
+    assert isinstance(reward, float) and not terminated and not truncated
+    env.close()

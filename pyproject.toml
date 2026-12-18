@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
-# Python for RobotIK: pure Python, no dependency at run time. It drives the
-# programs of a built RobotIK (robotik-run, robotik-sim).
+# Python for RobotIK. The process part (run, Experiment, Simulation) is pure
+# Python and drives the programs of RobotIK; the native part (Robot, Mission,
+# rl) is bindings/robotik_c.cpp, built by bindings/build.py.
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyrobotik"
-version = "0.2.0"
-description = "Python for RobotIK: play robot scenarios, test them, connect your own simulator"
+version = "0.3.0"
+description = "Python for RobotIK: robots, missions, scenarios, tests and reinforcement learning"
 requires-python = ">=3.10"
 readme = "README.md"
 license = { text = "GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial" }
@@ -16,8 +17,13 @@ license = { text = "GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial" }
 [tool.setuptools]
 packages = ["pyrobotik"]
 
+[tool.setuptools.package-data]
+# Built by bindings/build.py.
+pyrobotik = ["_robotik_c.so", "_robotik_c.json"]
+
 [project.optional-dependencies]
-test = ["pytest>=7"]
+test = ["pytest>=7", "numpy"]
+rl = ["numpy", "gymnasium"]
 
 [project.urls]
 Homepage = "https://github.com/Lecrapouille/PyRobotik"

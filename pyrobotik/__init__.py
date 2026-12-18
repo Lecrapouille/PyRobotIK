@@ -5,44 +5,46 @@
 # for users who cannot use the GPL, under a commercial license.
 # See LICENSING.md for details.
 
-"""Python for RobotIK: play robot scenarios, test them, connect your own simulator.
+"""Python for RobotIK: robots, missions, scenarios, tests and reinforcement learning in a few lines.
 
-RobotIK (https://github.com/Lecrapouille/Robotik) simulates robots and judges their missions: a scenario file says
-what exists, what happens, and which assertions must hold. PyRobotIK plays these files from Python and gives back the
-verdicts. It needs a built RobotIK: set ROBOTIK_BIN to its folder of programs (`<RobotIK>/build/linux-gcc-debug/bin`)
-or put that folder on the PATH.
-
-Play a scenario:
+RobotIK (https://github.com/Lecrapouille/Robotik) simulates robots and judges their missions. PyRobotIK gives it to
+Python at two levels. The native part (`Robot`, `Mission`, `rl`) runs RobotIK in this process; build it once with
+`python3 bindings/build.py`. The process part (`run`, `Experiment`, `Simulation`) drives the programs of RobotIK
+and needs only ROBOTIK_BIN.
 
     import pyrobotik as rk
 
-    result = rk.run("HelloWorld/scenarios/reach.scenario.yaml")
-    print(result.passed, result.outcome)
+    robot = rk.Robot("robotik.robots.generic.arm6.robot_6axis")     # robotics
+    robot.joints.targets = [0, 0.5, 0, 1, 0, 0]
+    robot.run(2)
 
-Play many runs:
+    q = robot.ik("tool0", position=(0.4, 0, 0.5))                  # kinematics
 
-    report = rk.Experiment("HelloWorld/scenarios/reach.scenario.yaml", seeds=range(10)).run()
-    print(report)
+    mission = rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
+    mission.achieve("(in red_cube box)")                            # autonomy
 
-Play a scenario with your simulator: write a `Backend`, give it to `run` or `Simulation`.
-
-    rk.run("my_package/scenarios/greeter.scenario.yaml", backend=MySimulator())
-
-`pyrobotik.external.Session` is the step-by-step protocol under `Simulation`.
+    assert rk.run("HelloWorld/scenarios/reach.scenario.yaml").passed               # validation
+    rk.run("my_package/scenarios/greeter.scenario.yaml", backend=MySimulator())    # another simulator
+    env = rk.rl.VectorEnv("HelloWorld/scenarios/hello.scenario.yaml", count=128)   # reinforcement learning
 
 Documentation: doc/README.md of the repository.
 """
 
+from typing import Any
+
 from ._host import RobotikError
+from ._mission import Mission
 from ._report import Check, Report, Result
+from ._robot import Joint, JointLimits, Joints, Robot, RobotView
 from ._running import Experiment, run
 from ._simulation import Backend, Simulation, Snapshot
 from .external import Answer, ExternalError, Pose, Run, Sentence
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 # The names live in private modules: show them as `pyrobotik.X` in messages, `help()` and tracebacks.
-for _public in (Backend, Check, Experiment, Report, Result, RobotikError, Simulation, Snapshot, run):
+for _public in (Backend, Check, Experiment, Joint, JointLimits, Joints, Mission, Report, Result, Robot, RobotView,
+                RobotikError, Simulation, Snapshot, run):
     _public.__module__ = __name__
 del _public
 
@@ -52,13 +54,29 @@ __all__ = [
     "Check",
     "Experiment",
     "ExternalError",
+    "Joint",
+    "JointLimits",
+    "Joints",
+    "Mission",
     "Pose",
     "Report",
     "Result",
+    "Robot",
+    "RobotView",
     "RobotikError",
     "Run",
     "Sentence",
     "Simulation",
     "Snapshot",
+    "rl",
     "run",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    # rk.rl is imported at its first use: it imports numpy, and gymnasium when installed.
+    if name == "rl":
+        import importlib
+
+        return importlib.import_module(".rl", __name__)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

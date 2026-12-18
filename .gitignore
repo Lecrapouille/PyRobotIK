@@ -8,3 +8,4 @@ dist/
 
 # The native module of pyrobotik, built from bindings/.
 *.so
+pyrobotik/_robotik_c.json
