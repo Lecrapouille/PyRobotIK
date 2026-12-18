@@ -86,6 +86,12 @@ Never mix a breaking change with a feature in one commit.
   `python3 tests/test_external_session.py $B/bin/robotik-run $F/scenarios/desk_external.scenario.yaml $F/experiments/desk_external.experiment.yaml`
   (B, F: README.md).
 - Every docstring `Example:` and every doc snippet has a test that runs
-  the same code.
+  the same code. Docstring examples are doctests, run by
+  `tests/test_robotik.py` on `pyrobotik` and `pyrobotik.external`, from a
+  folder that links `HelloWorld`, `Reception` and `scenarios_only`
+  (`examples/` is on `sys.path`: `from desk_bridge import Desk`).
+- A public name defined in a `_` module gets `__module__ = "pyrobotik"`
+  in `__init__.py` (messages, `help()`, doctest discovery): add new ones
+  to that loop.
 - Documentation: skill `pyrobotik-docs`. YAML of scenarios: skill
   `robotik-scenario`.

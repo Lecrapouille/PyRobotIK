@@ -4,14 +4,15 @@
 #
 # This file is part of PyRobotIK. See LICENSING.md for details.
 
-"""A pretend simulator that plays the desk_external scenario of RobotIK.
+"""A pretend simulator that plays the desk_external scenario of RobotIK, written as a Backend.
 
 The pretend simulator has a robot that does not move. It says hello at 0.5 s;
 its CheckIn skill succeeds at 2 s. RobotIK plays the visitor: she answers,
-then walks to the desk. Every half second, the script prints where she is:
-a real simulator moves its person there.
+then walks to the desk. A real simulator moves its person where RobotIK puts
+her: here, the script prints where she is every half second.
 
-Usage: desk_bridge.py <robotik-run or robotik-sim> <desk_external.scenario.yaml>
+Usage: desk_bridge.py <desk_external.scenario.yaml or desk_external.experiment.yaml>
+(set ROBOTIK_BIN to the folder of robotik-run, or put it on the PATH)
 """
 
 import sys
@@ -19,40 +20,56 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pyrobotik.external import Pose, Sentence, Session  # noqa: E402
+import pyrobotik as rk  # noqa: E402
 
-STEP = 0.05  # s: 20 messages per second is enough for people who walk
-END = 20.0  # s
+STEP = 0.05  # s: 20 steps per second are enough for people who walk
 
 
-def main(executable: str, scenario: str) -> None:
-    robot = {"robot": Pose.from_yaw(0.0, 0.0, 0.0, 0.0)}
-    with Session.launch(scenario, executable) as session:
-        answer = session.reset(poses=robot)
-        for i in range(1, int(END / STEP) + 1):
-            now = round(i * STEP, 2)
-            # What the robot of the simulator does.
-            said = [Sentence("robot", "hello", "Hello!", "visitor")] if now == 0.5 else []
-            values = {"(skill_succeeded CheckIn)": 1.0 if now >= 2.0 else 0.0}
-            answer = session.step(now, poses=robot, values=values, said=said)
+class Desk(rk.Backend):
+    """The pretend simulator: a robot at the origin that greets the visitor, then checks her in."""
 
-            for sentence in answer.said:
-                print(f"{answer.time:6.2f} s  {sentence.speaker} says '{sentence.text}'")
-            if i % int(0.5 / STEP) == 0:
-                for actor in answer.actors.values():
-                    x, y, _ = actor.position
-                    print(f"{answer.time:6.2f} s  {actor.id} at ({x:5.2f}, {y:5.2f}), {actor.speed:.2f} m/s")
-            if answer.finished:
-                break
+    def __init__(self, verbose: bool = False):
+        self.verbose = verbose
+        self.time = 0.0
 
-        if not answer.finished:
-            answer = session.conclude()
-        print(f"outcome: {answer.outcome}, passed: {answer.passed}")
-        for check in answer.checks:
-            print(f"  {'ok  ' if check.ok else 'FAIL'} {check.name}")
+    def reset(self, run: rk.Run) -> rk.Snapshot:
+        # Put the world back at its start. A real simulator reads run.inputs here.
+        self.time = 0.0
+        return rk.Snapshot(poses={"robot": rk.Pose((0.0, 0.0, 0.0))})
+
+    def advance(self) -> rk.Snapshot:
+        # Move the simulator by one step, and tell RobotIK what happened.
+        self.time = round(self.time + STEP, 2)
+        said = [rk.Sentence("robot", "hello", "Hello!", "visitor")] if self.time == 0.5 else []
+        checked_in = 1.0 if self.time >= 2.0 else 0.0
+        return rk.Snapshot(
+            time=self.time,
+            poses={"robot": rk.Pose((0.0, 0.0, 0.0))},
+            values={"(skill_succeeded CheckIn)": checked_in},
+            said=said,
+        )
+
+    def apply(self, answer: rk.Answer) -> None:
+        # Move the people where RobotIK puts them. Here: print it.
+        if not self.verbose:
+            return
+        for sentence in answer.said:
+            print(f"{answer.time:6.2f} s  {sentence.speaker} says '{sentence.text}'")
+        if round(answer.time / STEP) % 10 == 0:
+            for actor in answer.actors.values():
+                x, y, _ = actor.position
+                print(f"{answer.time:6.2f} s  {actor.id} at ({x:5.2f}, {y:5.2f}), {actor.speed:.2f} m/s")
+
+
+def main(path: str) -> None:
+    report = rk.Simulation(path, Desk(verbose=True)).run()
+    print(report)
+    for result in report:
+        for check in result.checks:
+            print(f"  {check}")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 2:
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1])

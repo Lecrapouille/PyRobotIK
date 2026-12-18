@@ -1,0 +1,25 @@
+{
+  "experiment": "reach",
+  "passed": true,
+  "runs": [
+    {
+      "case": "default",
+      "scenario": "reach",
+      "seed": 3,
+      "inputs": {},
+      "outcome": "controller succeeded",
+      "time": 0.27,
+      "passed": true,
+      "perception": "sensed",
+      "physics": "abstract",
+      "localization": "truth",
+      "hearing": "text",
+      "estimated_limits": ["robot.joint1", "robot.joint2", "robot.joint3", "robot.joint4", "robot.joint5", "robot.joint6"],
+      "metrics": {"time": 0.27},
+      "assertions": [
+        { "name": "controller.success", "phase": "end", "verdict": "PASS", "value": 1, "expected": "!= 0", "time": 0.27, "detail": "controller.success = 1" },
+        { "name": "(< reach.error 0.02)", "phase": "within", "verdict": "PASS", "value": 0.01955797036, "expected": "< 0.02", "time": 0.14, "detail": "reach.error = 0.019558" }
+      ]
+    }
+  ]
+}

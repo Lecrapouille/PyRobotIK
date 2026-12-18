@@ -5,7 +5,7 @@
 # for users who cannot use the GPL, under a commercial license.
 # See LICENSING.md for details.
 
-"""Play a RobotIK scenario with another simulator.
+"""Play a RobotIK scenario with another simulator, one step at a time.
 
 A scenario whose physics is `backend: external` is played by RobotIK on what another simulator sends: its time, where
 its robot and its objects are, what its robot said. RobotIK runs the story (the people) and judges the assertions; the
@@ -13,12 +13,16 @@ other simulator moves the people as the answers say. A RobotIK host listens on a
 JSON object per line (RobotIK: doc/reference/external-simulator.md): `robotik-run --external <port>` without a window,
 `robotik-sim --external <port>` to watch the run.
 
+This module is the low level: your program sends each step. Most programs prefer `pyrobotik.Simulation`, which runs
+the loop below for a `pyrobotik.Backend`. Use `Session` when your program must own the loop (a simulator that calls
+you, an asyncio program, a run you watch in robotik-sim).
+
     from pyrobotik.external import Pose, Sentence, Session
 
     with Session.launch("my_package/scenarios/greeter.scenario.yaml") as session:   # or Session(port=7600)
         answer = session.reset(poses={"robot": robot_pose(), "visitor": visitor_pose()})
-        while running:
-            answer = session.step(now, poses={"robot": robot_pose()}, said=[Sentence("robot", "hello", "Hello!")])
+        while not answer.finished:
+            answer = session.step(now(), poses={"robot": robot_pose()}, said=[Sentence("robot", "hello", "Hello!")])
             for actor in answer.actors.values():
                 move_person(actor.id, actor.position, actor.heading, actor.shown)
 
@@ -36,12 +40,11 @@ loop.
 
 from __future__ import annotations
 
+import collections
 import json
 import math
 import os
 import re
-import shutil
-import signal
 import socket
 import subprocess
 import sys
@@ -49,40 +52,65 @@ import threading
 import time as clock
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
+
+from ._host import RobotikError, ended, find
+from ._report import Check
 
 __all__ = ["Actor", "Answer", "Check", "ExternalError", "Pose", "Run", "Sentence", "Session"]
 
-# How long a launched host may take to listen, and a client to connect.
+#: How long a launched host may take to listen, and a client to connect (s).
 CONNECT_TIMEOUT_S = 30.0
 CONNECT_RETRY_S = 0.1
-# How long a launched host that closed the connection may take to exit, before it is said to have left.
+#: How long a launched host that closed the connection may take to exit, before it is said to have left (s).
 EXIT_WAIT_S = 2.0
-# Exit codes of a host that ended normally: every assertion passed, or not.
+#: Exit codes of a host that ended normally: every assertion passed, or not.
 HOST_EXIT_CODES = (0, 2)
+#: How many lines of the error stream of a quiet host are kept, to quote them in an error.
+KEPT_LINES = 50
 
 
-class ExternalError(RuntimeError):
-    """The RobotIK host could not be reached, refused a message, left, or crashed."""
+class ExternalError(RobotikError):
+    """The RobotIK host could not be reached, refused a message, left, or crashed.
+
+    A message the host refuses changes nothing: the session stays usable. A host that left or crashed ends the
+    session; the message names the signal that killed it.
+    """
 
 
 @dataclass(frozen=True)
 class Pose:
-    """Where an entity is: a position (m, world frame) and a (w, x, y, z) unit quaternion."""
+    """Where an entity is: a position and an orientation.
+
+    Example:
+        >>> Pose((0.4, 0.0, 0.5))                       # no rotation
+        Pose(position=(0.4, 0.0, 0.5), orientation=(1.0, 0.0, 0.0, 0.0))
+        >>> facing_left = Pose.from_yaw(1.0, 2.0, 0.0, math.pi / 2)   # a quarter turn to the left
+
+    Attributes:
+        position: (x, y, z) in the world frame (m). Z points up.
+        orientation: A unit quaternion (w, x, y, z). (1, 0, 0, 0) is no rotation.
+    """
 
     position: tuple[float, float, float]
     orientation: tuple[float, float, float, float] = (1.0, 0.0, 0.0, 0.0)
 
     @staticmethod
     def from_yaw(x: float, y: float, z: float, yaw: float) -> Pose:
-        """A pose turned about Z only (rad, 0 faces +X)."""
+        """A pose at (x, y, z) (m), turned about the vertical axis by `yaw` (rad; 0 faces +X, pi/2 faces +Y)."""
         return Pose((x, y, z), (math.cos(yaw / 2.0), 0.0, 0.0, math.sin(yaw / 2.0)))
 
 
 @dataclass(frozen=True)
 class Sentence:
-    """A sentence: who said it, its id for the conditions (said speaker id), the words, to whom."""
+    """A sentence said by the robot or by a person.
+
+    Attributes:
+        speaker: The id of who said it (an entity of the world file).
+        id: The id of the sentence, for the conditions: `(said robot hello)` is true once the robot said `hello`.
+        text: The words.
+        to: The id of who it is said to; empty for everyone.
+    """
 
     speaker: str
     id: str
@@ -92,8 +120,18 @@ class Sentence:
 
 @dataclass(frozen=True)
 class Actor:
-    """An actor as the story shows it now: where it is, its heading (rad), whether it is shown, its speed (m/s), and
-    what it says now (empty when silent)."""
+    """A person (an actor of the story) as RobotIK shows it now.
+
+    Move the person of your simulator here at each answer.
+
+    Attributes:
+        id: Its id in the world file.
+        position: (x, y, z) of its feet in the world frame (m).
+        heading: Where it faces (rad; 0 faces +X).
+        shown: False while the story hides it (it left the scene).
+        speed: How fast it moves (m/s), to choose its walk animation.
+        speech: What it says now; empty when it is silent.
+    """
 
     id: str
     position: tuple[float, float, float]
@@ -104,23 +142,17 @@ class Actor:
 
 
 @dataclass(frozen=True)
-class Check:
-    """An assertion of the scenario: its verdict (PENDING, PASS, FAIL), and whether it looks good now."""
-
-    name: str
-    phase: str
-    verdict: str
-    ok: bool
-    detail: str
-    time: float
-
-
-@dataclass(frozen=True)
 class Answer:
-    """The answer to a message: the actors now, what happened since the last answer, and the assertions.
+    """The answer of RobotIK to a `reset`, a `step` or a `conclude`.
 
-    `outcome` is "running" until the run ends (timeout, stop condition, assertion failed, interrupted); `passed` is
-    None until then, and then True when every assertion passed.
+    Attributes:
+        time: The time of the scenario (s since the reset).
+        actors: Each person by id, where the story puts it now.
+        said: What the people said since the last answer.
+        log: What happened in the story since the last answer, line by line (events started, done, failed).
+        checks: The verdict of each assertion so far.
+        outcome: `"running"` until the run ends; then why it ended (`"timeout"`, `"stop condition"`, ...).
+        passed: None while the run goes on; then True when every assertion passed.
     """
 
     time: float
@@ -133,16 +165,26 @@ class Answer:
 
     @property
     def finished(self) -> bool:
+        """True once the run ended: stop sending steps, call `next()` for the next run."""
         return self.outcome != "running"
 
 
 @dataclass(frozen=True)
 class Run:
-    """A run to play: its rank among `count` runs, its case, its scenario, its seed, and the value of each input of
-    the scenario as text, defaults included.
+    """A run to play: one scenario, one seed, one value for each input.
 
     In the list of `Session.runs()`, the run is not opened yet: its seed is None when it takes the one of its
-    scenario, and its inputs are only those it gives, the others taking their default."""
+    scenario, and its inputs are only those it gives, the others taking their default.
+
+    Attributes:
+        index: Its rank among the runs, from 0.
+        count: How many runs the scenario or the experiment has.
+        case: Its case in the experiment; `"default"` for a scenario played alone.
+        scenario: The id of its scenario.
+        seed: The seed of its random draws.
+        inputs: The value of each input of the scenario, as text, defaults included. Prepare your world for them
+            before the `reset`.
+    """
 
     index: int
     count: int
@@ -153,15 +195,35 @@ class Run:
 
 
 class Session:
-    """A connection to a RobotIK host that plays a scenario with this program.
+    """A connection to a RobotIK host that plays a scenario with your simulator.
 
-    Not thread-safe: send the messages from one thread. `close()` or the `with` block ends the session, and stops the
-    host that `launch` started.
+    Open it with `Session.launch` (starts the host) or `Session(host, port)` (a host already started). Then send
+    `reset` once, `step` at each step of your simulator, and read each `Answer`. Close it with `close()` or a `with`
+    block: a host that `launch` started is stopped then.
+
+    Not thread-safe: send the messages from one thread.
+
+    Example:
+        >>> with Session.launch("scenarios_only/scenarios/desk_external.scenario.yaml") as session:
+        ...     answer = session.reset(poses={"visitor": Pose((0.5, 1.0, 0.0))})
+        ...     answer = session.step(0.05, poses={"robot": Pose((0.0, 0.0, 0.0))})
+        ...     answer.actors["visitor"].position
+        (0.5, 1.0, 0.0)
     """
 
     def __init__(self, host: str = "127.0.0.1", port: int = 7600, *, timeout: float = CONNECT_TIMEOUT_S):
-        """Connect to a host already listening (robotik-sim --external <port>), waiting for it up to `timeout`."""
+        """Connect to a host already listening, as `robotik-sim scenario.yaml --external 7600`.
+
+        Args:
+            host: The address of the machine of the host.
+            port: The TCP port given to `--external`.
+            timeout: How long to wait for the host to listen (s).
+
+        Raises:
+            ExternalError: No host listens on this port after `timeout`.
+        """
         self._process: subprocess.Popen[str] | None = None
+        self._messages: collections.deque[str] | None = None
         self._socket = _connect(host, port, timeout)
         self._stream = self._socket.makefile("rw", encoding="utf-8", newline="\n")
         self._last_id = 0
@@ -174,22 +236,37 @@ class Session:
         *,
         options: Sequence[str] = (),
         timeout: float = CONNECT_TIMEOUT_S,
+        quiet: bool = False,
     ) -> Session:
-        """Start `executable` (robotik-run, or robotik-sim to watch) on `scenario` and a free port, and connect.
+        """Start a RobotIK host on `scenario` and a free port, and connect to it.
 
-        `scenario` may be an experiment, for robotik-run: play its runs with `next()`.
+        Args:
+            scenario: A scenario file, or an experiment file (with robotik-run: play its runs with `next()`).
+            executable: `"robotik-run"` (no window) or `"robotik-sim"` (to watch the run), or the path of one. A
+                name is looked for in the folder of the environment variable ROBOTIK_BIN, else on the PATH.
+            options: More arguments for its command line: `["--seed", "3"]`, `["--input", "host=Durand"]`,
+                `["--report", "r.json"]`, or `["--exit-with-client"]` for robotik-sim to exit with the session.
+            timeout: How long to wait for the host to listen (s).
+            quiet: Hide what the host prints (its report, its trace). Its error messages are kept and quoted in the
+                `ExternalError` when it fails.
 
-        `options` go on its command line, as `["--exit-with-client"]` for robotik-sim to exit with the session.
+        Raises:
+            RobotikError: The program is not found.
+            ExternalError: The host did not start, for example because the scenario does not load.
         """
-        found = shutil.which(str(executable))
-        if found is None:
-            raise ExternalError(f"{executable} not found: give its path, or put it on the PATH")
+        program = find(executable, executable if os.sep in str(executable) else None)
         process = subprocess.Popen(
-            [found, str(scenario), "--external", "0", *options], stderr=subprocess.PIPE, text=True, bufsize=1
+            [program, os.fspath(scenario), "--external", "0", *options],
+            stdout=subprocess.DEVNULL if quiet else None,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
         )
-        port = _listening_port(process, timeout)
+        messages: collections.deque[str] = collections.deque(maxlen=KEPT_LINES)
+        port = _listening_port(process, timeout, messages, echo=not quiet)
         session = cls("127.0.0.1", port, timeout=timeout)
         session._process = process
+        session._messages = messages if quiet else None
         return session
 
     def __enter__(self) -> Session:
@@ -202,10 +279,10 @@ class Session:
         """End the session, and wait for a launched host to exit.
 
         robotik-run exits at once and prints its report; robotik-sim stays open for its window to be looked at, and
-        exits when it is closed.
+        exits when it is closed. Closing twice does nothing.
 
         Raises:
-            ExternalError: the launched host crashed, or exited on an error.
+            ExternalError: The launched host crashed, or exited on an error.
         """
         if self._stream is not None:
             try:
@@ -228,16 +305,22 @@ class Session:
                 process.wait()
                 raise
             if process.returncode not in HOST_EXIT_CODES:
-                raise ExternalError(_ended(process))
+                raise ExternalError(self._ended(process))
 
     def runs(self) -> list[Run]:
-        """The runs of the scenario or of the experiment, in the order `next()` plays them, without opening any."""
+        """List the runs of the scenario or of the experiment, in the order `next()` plays them, without opening
+        any."""
         return [_run(run) for run in self._call("runs")["runs"]]
 
     def next(self, index: int | None = None) -> Run | None:
-        """Record the run in progress and open the next one, or the run of `index` (again if it was played; the
-        next `next()` then opens the run that follows it): what to prepare before its `reset`; None when every run
-        was played.
+        """Record the run in progress and open the next one.
+
+        Args:
+            index: Open the run of this index instead, again if it was played. The next `next()` then opens the run
+                that follows it.
+
+        Returns:
+            The run to prepare before its `reset`; None when every run was played.
 
         Raises:
             ExternalError: `index` is not the one of a run, or its run does not open.
@@ -253,7 +336,18 @@ class Session:
         joints: Mapping[str, Mapping[str, float]] | None = None,
         values: Mapping[str, float] | None = None,
     ) -> Answer:
-        """Start the episode again; the actors and the props start at `poses`, the clock at 0."""
+        """Start the run again: the clock goes back to 0.
+
+        Args:
+            seed: The seed of the drawn times and branches of the story; None keeps the seed of the run.
+            poses: Where your entities are, by id: a robot (its base), a prop, an actor (where it starts).
+            joints: The joint positions of each robot (rad or m): `{"robot": {"joint1": 0.3}}`.
+            values: The metrics and the answers to the queries the scenario declares (`physics.metrics`,
+                `physics.queries`), by name: `{"(skill_succeeded CheckIn)": 1}`.
+
+        Raises:
+            ExternalError: RobotIK refused the message, or the host left.
+        """
         params: dict[str, Any] = {}
         if seed is not None:
             params["seed"] = seed
@@ -268,7 +362,21 @@ class Session:
         values: Mapping[str, float] | None = None,
         said: Iterable[Sentence] = (),
     ) -> Answer:
-        """Play the scenario up to `time` (s since the reset, always forward), after the robot said `said`."""
+        """Play the scenario up to `time`, with what your simulator measures now.
+
+        Args:
+            time: The time of your simulator since the reset (s). It must move forward at each step. 20 steps per
+                second are enough for people who walk.
+            poses: Where your robots are (their base), by id. Props and actors move only at a reset.
+            joints: The joint positions of each robot (rad or m).
+            values: The metrics and the answers to the queries the scenario declares, by name. A value keeps its
+                last value until you send it again; it is 0 before.
+            said: What your robot said since the last step.
+
+        Raises:
+            ExternalError: RobotIK refused the message (a time that does not move forward, an unknown value...),
+                or the host left. A refused step changes nothing.
+        """
         params: dict[str, Any] = {"time": time}
         sentences = [{"speaker": s.speaker, "id": s.id, "text": s.text, "to": s.to} for s in said]
         if sentences:
@@ -276,7 +384,10 @@ class Session:
         return self._send("step", params, poses, joints, values)
 
     def conclude(self) -> Answer:
-        """End the run now: every pending assertion gets its final verdict."""
+        """End the run now: every pending assertion gets its final verdict.
+
+        Call it when your simulator stops before the scenario ends.
+        """
         return self._send("conclude", {}, None, None, None)
 
     def _send(
@@ -327,20 +438,14 @@ class Session:
             except subprocess.TimeoutExpired:
                 pass
             else:
-                return _ended(self._process)
+                return self._ended(self._process)
         return "the RobotIK host left"
 
-
-def _ended(process: subprocess.Popen[str]) -> str:
-    """How a launched host ended: the signal that killed it, or its exit code."""
-    name = Path(process.args[0]).name
-    if process.returncode < 0:
-        try:
-            killer = signal.Signals(-process.returncode).name
-        except ValueError:
-            killer = f"signal {-process.returncode}"
-        return f"{name} crashed ({killer}; its last messages are above)"
-    return f"{name} exited with code {process.returncode} (its last messages are above)"
+    def _ended(self, process: subprocess.Popen[str]) -> str:
+        """How a launched host ended, with its last messages when it was quiet."""
+        if self._messages is None:
+            return ended(process.args[0], process.returncode) + " (its last messages are above)"
+        return ended(process.args[0], process.returncode, "".join(self._messages))
 
 
 def _pose(pose: Pose) -> dict[str, list[float]]:
@@ -358,7 +463,7 @@ def _answer(answer: dict[str, Any]) -> Answer:
         actors={
             actor["id"]: Actor(
                 id=actor["id"],
-                position=tuple(actor["position"]),
+                position=tuple(float(v) for v in actor["position"]),
                 heading=actor["heading"],
                 shown=actor["shown"],
                 speed=actor["speed"],
@@ -386,26 +491,33 @@ def _connect(host: str, port: int, timeout: float) -> socket.socket:
             clock.sleep(CONNECT_RETRY_S)
 
 
-def _listening_port(process: subprocess.Popen[str], timeout: float) -> int:
-    """The port a launched host prints on its error stream; the rest of the stream goes to ours."""
+def _listening_port(
+    process: subprocess.Popen[str], timeout: float, messages: collections.deque[str], echo: bool
+) -> int:
+    """The port a launched host prints on its error stream. The other lines are kept in `messages`, and written on
+    our error stream when `echo`."""
     assert process.stderr is not None
     found: list[int] = []
     ready = threading.Event()
 
     def relay() -> None:
-        # A pipe nobody reads would block the host once full: every line goes on to our error stream.
+        # A pipe nobody reads would block the host once full: every line is read until the host exits.
         for line in process.stderr:
             match = re.search(r"listening on port (\d+)", line)
             if match and not found:
                 found.append(int(match.group(1)))
                 ready.set()
-            else:
+                continue
+            messages.append(line)
+            if echo:
                 sys.stderr.write(line)
         ready.set()
 
     threading.Thread(target=relay, daemon=True).start()
     if not ready.wait(timeout) or not found:
-        process.kill()
+        if process.poll() is None:
+            process.kill()
         process.wait()
-        raise ExternalError(f"{process.args[0]} did not listen (exit code {process.returncode}; its message is above)")
+        quoted = "" if echo else "".join(messages)
+        raise ExternalError(ended(process.args[0], process.returncode, quoted) + (" (its message is above)" if echo else ""))
     return found[0]

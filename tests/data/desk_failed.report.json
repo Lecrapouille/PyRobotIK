@@ -1,0 +1,29 @@
+{
+  "experiment": "desk_external",
+  "passed": false,
+  "runs": [
+    {
+      "case": "default",
+      "scenario": "desk_external",
+      "seed": 7,
+      "inputs": {},
+      "outcome": "stop condition",
+      "time": 3.45,
+      "passed": false,
+      "perception": "sensed",
+      "physics": "abstract",
+      "localization": "truth",
+      "hearing": "text",
+      "estimated_limits": ["robot.joint1", "robot.joint2", "robot.joint3", "robot.joint4", "robot.joint5", "robot.joint6"],
+      "story": [
+        "2.05 s go: started",
+        "3.45 s go: done"
+      ],
+      "metrics": {"time": 3.45},
+      "assertions": [
+        { "name": "she answers", "phase": "eventually", "verdict": "FAIL", "value": 0, "expected": "!= 0", "time": 3.45, "detail": "(said visitor hi) = 0, never true" },
+        { "name": "she reaches the desk", "phase": "eventually", "verdict": "PASS", "value": 1, "expected": "!= 0", "time": 3.35, "detail": "(at visitor at_desk 0.15) = 1" }
+      ]
+    }
+  ]
+}

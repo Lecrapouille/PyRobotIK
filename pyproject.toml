@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
-# The Python client of the external backend of RobotIK: pure Python, no
-# dependency. It talks to robotik-run or robotik-sim --external
-# (RobotIK: doc/reference/external-simulator.md).
+# Python for RobotIK: pure Python, no dependency at run time. It drives the
+# programs of a built RobotIK (robotik-run, robotik-sim).
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
@@ -9,9 +8,20 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pyrobotik"
 version = "0.2.0"
-description = "Python for RobotIK: play a scenario with another simulator"
+description = "Python for RobotIK: play robot scenarios, test them, connect your own simulator"
 requires-python = ">=3.10"
+readme = "README.md"
 license = { text = "GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial" }
 
 [tool.setuptools]
 packages = ["pyrobotik"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.urls]
+Homepage = "https://github.com/Lecrapouille/PyRobotik"
+RobotIK = "https://github.com/Lecrapouille/Robotik"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
