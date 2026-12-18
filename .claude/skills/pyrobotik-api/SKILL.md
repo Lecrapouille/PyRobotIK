@@ -77,6 +77,12 @@ or changing a return type or meaning = breaking. Do it in its own commit:
 
 Never mix a breaking change with a feature in one commit.
 
+## Commits
+
+- Commit on master (no feature branch unless asked).
+- No `Co-Authored-By:` trailer, no "Generated with" line: the author is
+  the user.
+
 ## Tests
 
 - `python3 -m pytest` (tests/): unit tests run without RobotIK; the

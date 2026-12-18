@@ -1,3 +1,10 @@
+# What Python, pip and pytest write next to the sources.
 __pycache__/
+*.py[cod]
+.pytest_cache/
 *.egg-info/
 build/
+dist/
+
+# The native module of pyrobotik, built from bindings/.
+*.so

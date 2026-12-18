@@ -1,0 +1,15 @@
+{
+    // Hide what Python, pip and pytest write next to the sources.
+    "files.exclude": {
+        "**/__pycache__": true,
+        "**/.pytest_cache": true,
+        "**/*.egg-info": true,
+        "**/build": true
+    },
+    "search.exclude": {
+        "**/__pycache__": true,
+        "**/*.egg-info": true
+    },
+    "python.testing.pytestEnabled": true,
+    "python.testing.pytestArgs": ["tests"]
+}
