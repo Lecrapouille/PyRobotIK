@@ -2,7 +2,7 @@
 
 [⏫ Guides](README.md)
 
-Goal: your program sends each step to RobotIK itself, with `pyrobotik.external.Session`. A `Backend` ([Connect your simulator](../tutorials/03-your-simulator.md)) is simpler: `Simulation` runs the loop and calls your methods. Use a session when the loop is not yours to give: your simulator calls your code at each step (a plugin of a game engine, a ROS node), your program is an asyncio program, or you want to watch the run in `robotik-sim`.
+Goal: your program sends each step to RobotIK itself, with `pyrobotik.external.Session`. A `Backend` ([Connect your simulator](../tutorials/06-your-simulator.md)) is simpler: `Simulation` runs the loop and calls your methods. Use a session when the loop is not yours to give: your simulator calls your code at each step (a plugin of a game engine, a ROS node), your program is an asyncio program, or you want to watch the run in `robotik-sim`.
 
 ## 🪜 Steps
 
@@ -29,10 +29,10 @@ with Session.launch(scenario) as session:
 
 3. End the session: leave the `with` block, or call `close()`. If your simulator stops before the scenario ends, call `conclude()` first: every pending assertion gets its final verdict.
 
-[examples/desk_session.py](../../examples/desk_session.py) is a complete program:
+[examples/07_desk_session.py](../../examples/07_desk_session.py) is a complete program:
 
 ```bash
-python3 examples/desk_session.py $ROBOTIK_BIN/robotik-run $DESK/scenarios/desk_external.scenario.yaml
+python3 examples/07_desk_session.py $ROBOTIK_BIN/robotik-run $DESK/scenarios/desk_external.scenario.yaml
 ```
 
 ## 👀 Watch the run

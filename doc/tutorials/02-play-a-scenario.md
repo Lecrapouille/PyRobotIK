@@ -6,23 +6,7 @@ You want to know whether a robot does its job. In RobotIK, the job and the test 
 
 ## 🧰 Before you start
 
-PyRobotIK drives the programs of RobotIK. Build RobotIK first: follow its [README](https://github.com/Lecrapouille/Robotik) (run `make` in its folder). The programs are then in `build/linux-gcc-debug/bin` of the RobotIK folder.
-
-Install PyRobotIK. It needs Python 3.10 or later and no other package:
-
-```bash
-git clone https://github.com/Lecrapouille/PyRobotik.git
-cd PyRobotik
-pip install -e .
-```
-
-Tell PyRobotIK where the programs of RobotIK are. Replace `~/Robotik` with the folder of RobotIK on your computer:
-
-```bash
-export ROBOTIK_BIN=~/Robotik/build/linux-gcc-debug/bin
-```
-
-If you prefer, put that folder on your `PATH` instead. Without either, PyRobotIK stops with an error that says what to do ([Errors](../reference/errors.md)).
+Install PyRobotIK and set `ROBOTIK_BIN` as [the first tutorial](01-drive-a-robot.md#-install) says. This tutorial does not need the native part: `rk.run` starts `robotik-run`, the RobotIK program that plays a scenario without a window.
 
 The scenarios of this tutorial come with RobotIK: the build copies its tutorial package, HelloWorld, next to the programs. Go to that folder, so that the paths of the scenarios stay short:
 
@@ -117,4 +101,4 @@ Play the other lessons of HelloWorld: `wave.scenario.yaml` (the arm swings its b
 
 ## 🔗 Next
 
-You played one run. Next: [Many runs in one call](02-many-runs.md), to play the variants of a scenario and compare them.
+You played one run. Next: [Many runs in one call](03-many-runs.md), to play the variants of a scenario and compare them.

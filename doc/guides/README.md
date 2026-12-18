@@ -2,7 +2,7 @@
 
 [⏫ Documentation](../README.md)
 
-One page, one task. Each page assumes that you did [the first tutorial](../tutorials/01-play-a-scenario.md).
+One page, one task. Each page assumes that you did the first two tutorials ([install](../tutorials/01-drive-a-robot.md#-install), [play a scenario](../tutorials/02-play-a-scenario.md)).
 
 | Guide | Task |
 |-------|------|

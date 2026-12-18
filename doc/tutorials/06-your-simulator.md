@@ -4,7 +4,7 @@
 
 You already have a simulator: Gazebo, Isaac, a game engine, your own Python program. It moves your robot well, but it has no people who walk and talk, and nothing judges whether the robot did its job. RobotIK can do these two parts while your simulator keeps the physics and the time. In this tutorial, you connect a small pretend simulator to RobotIK with a `Backend`, and you see a run pass, then fail. [Another simulator](../concepts/02-another-simulator.md) explains who does what.
 
-You need `ROBOTIK_BIN` set ([the first tutorial](01-play-a-scenario.md)) and the RobotIK repository: the scenario of this page is a test file of RobotIK, in `tests/Plugin/fixtures/scenarios_only`. Work in the `examples` folder of PyRobotIK, and keep the path of that package in a variable:
+You need the setup of [the first tutorial](01-drive-a-robot.md#-install) and the RobotIK repository: the scenario of this page is a test file of RobotIK, in `tests/Plugin/fixtures/scenarios_only`. Work in the `examples` folder of PyRobotIK, and keep the path of that package in a variable:
 
 ```bash
 cd PyRobotik/examples
@@ -42,7 +42,7 @@ Three lines make it a scenario for another simulator. `backend: external` says t
 
 A `Backend` is your simulator, seen by RobotIK. It has three methods. `reset` puts your world back at its start. `advance` moves your simulator by one step and returns what it measures, in a `Snapshot`. `apply` receives the answer of RobotIK: where the people are now, and what they said.
 
-`examples/desk_bridge.py` has the backend of a pretend simulator; this page shows it without its prints. Its robot does not move. It says hello at 0.5 s, and its check-in succeeds at 2 s:
+`examples/06_desk_bridge.py` has the backend of a pretend simulator; this page shows it without its prints. Its robot does not move. It says hello at 0.5 s, and its check-in succeeds at 2 s:
 
 ```python
 import pyrobotik as rk
@@ -75,12 +75,13 @@ In a real simulator, `advance` calls the step function of the simulator and read
 
 ## ▶ Play it
 
-Give the backend to `rk.run`, as in the first tutorial:
+Give the backend to `rk.run`, as in [the second tutorial](02-play-a-scenario.md):
 
 ```python
 >>> import os
 >>> import pyrobotik as rk
->>> from desk_bridge import Desk
+>>> import importlib
+>>> Desk = importlib.import_module("06_desk_bridge").Desk          # examples/06_desk_bridge.py
 >>> scenario = os.path.expandvars("$DESK/scenarios/desk_external.scenario.yaml")
 >>> result = rk.run(scenario, backend=Desk())
 >>> result
@@ -92,7 +93,7 @@ Result('desk_external', case='default', seed=0, passed=True, outcome='stop condi
 [PASS] she reaches the desk  ((at visitor at_desk 0.15) = 1)
 ```
 
-`rk.run` started `robotik-run --external`, called `reset`, then `advance` and `apply` at each step until the scenario ended. Here the run stopped when the visitor reached the desk (`stop_when: (event_done go)`). To see where she walks, run the example as a script: `python3 desk_bridge.py $DESK/scenarios/desk_external.scenario.yaml` prints her position every half second.
+`rk.run` started `robotik-run --external`, called `reset`, then `advance` and `apply` at each step until the scenario ended. Here the run stopped when the visitor reached the desk (`stop_when: (event_done go)`). To see where she walks, run the example as a script: `python3 06_desk_bridge.py $DESK/scenarios/desk_external.scenario.yaml` prints her position every half second.
 
 ## 💥 A run that fails
 

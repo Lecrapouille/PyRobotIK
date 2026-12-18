@@ -1,6 +1,6 @@
 # 🎓 PyRobotIK documentation
 
-PyRobotIK plays the robot scenarios of [RobotIK](https://github.com/Lecrapouille/Robotik) from Python and gives back their verdicts. You write a few lines of Python; RobotIK simulates the robot, plays the story and judges the assertions. The pages are sorted by what you need now, as in the RobotIK documentation.
+PyRobotIK gives [RobotIK](https://github.com/Lecrapouille/Robotik) to Python: drive a robot, give it a mission, test it with scenarios, train it with reinforcement learning, connect your own simulator. You write a few lines of Python; RobotIK simulates the robot, plans, plays the story and judges the assertions. The pages are sorted by what you need now, as in the RobotIK documentation.
 
 | Folder | Read it when you want to… |
 |--------|---------------------------|
@@ -13,9 +13,12 @@ PyRobotIK plays the robot scenarios of [RobotIK](https://github.com/Lecrapouille
 
 | You are… | Read |
 |----------|------|
-| new to RobotIK | [Play your first scenario](tutorials/01-play-a-scenario.md), then [What PyRobotIK does](concepts/01-what-pyrobotik-does.md) |
-| a researcher who compares variants of a scenario | [Many runs in one call](tutorials/02-many-runs.md), then [Test scenarios with pytest](guides/test-with-pytest.md) |
-| the author of a simulator (Gazebo, a game engine) | [Connect your simulator](tutorials/03-your-simulator.md), then [Another simulator](concepts/02-another-simulator.md) |
+| new to robots, or to RobotIK | [Drive a robot](tutorials/01-drive-a-robot.md), then [What PyRobotIK does](concepts/01-what-pyrobotik-does.md) |
+| a student in robotics (kinematics, control) | [Drive a robot](tutorials/01-drive-a-robot.md), then [Robot](reference/api.md#-robot) in the API |
+| a researcher in planning or autonomy | [A mission that plans](tutorials/04-a-mission-that-plans.md), then [Mission](reference/api.md#-mission) in the API |
+| a researcher in reinforcement learning | [Reinforcement learning](tutorials/05-reinforcement-learning.md), then [rk.rl](reference/api.md#-rkrl) in the API |
+| a researcher who compares variants of a scenario | [Many runs in one call](tutorials/03-many-runs.md), then [Test scenarios with pytest](guides/test-with-pytest.md) |
+| the author of a simulator (Gazebo, a game engine) | [Connect your simulator](tutorials/06-your-simulator.md), then [Another simulator](concepts/02-another-simulator.md) |
 | looking for a name | [API](reference/api.md), [Glossary](reference/glossary.md) |
 
 ## 🔗 RobotIK

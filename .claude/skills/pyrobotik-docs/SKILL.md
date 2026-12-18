@@ -64,8 +64,7 @@ file tree stays a text block).
 
 ## Line breaks
 
-One paragraph per line: never break a sentence over several lines. A list
-item is one line too.
+One paragraph per line: never break a sentence over several lines, whatever its length (no wrap at 80 or 120 columns). A list item is one line too. This holds for every Markdown file (README.md, doc/, CHANGELOG.md, the README of a folder). Code, code blocks and tables keep their own line breaks; docstrings follow the line length of the code (120).
 
 ## Writing rules (from ASD-STE100, kept for French readers)
 

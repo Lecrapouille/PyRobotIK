@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- A native part: `bindings/robotik_c.cpp`, a C API over the libraries of RobotIK, built by `python3 bindings/build.py` and loaded with ctypes. It runs RobotIK in the Python process. PyRobotIK refuses it when RobotIK was built after it.
+- `pyrobotik.Robot`: one robot simulated by MuJoCo. `joints` (`Joints`, `Joint`, `JointLimits`): positions, velocities, efforts, targets, `spin`, `push`, `hold`, `release`, `reached`. `step`, `run`, `fk`, `pose`, `ik` (checked with `fk`: None when out of reach).
+- `pyrobotik.Mission`: a scenario stepped from Python. `achieve` gives PDDL goals to its planner; `evaluate` and `holds` read conditions of RobotIK; `run` returns the `Result`; `robot` is a `RobotView` with the joints and the kinematics.
+- `pyrobotik.rl.VectorEnv`: many copies of a scenario stepped together by C++ threads, with numpy arrays; `pyrobotik.rl.Environment`: one copy, a `gymnasium.Env` when gymnasium is installed. Extra `rl` (numpy, gymnasium).
+- `rk.run` finds `robotik-run` in the build the native part was built against, when `ROBOTIK_BIN` is not set and it is not on the `PATH`.
+- Tutorials: Drive a robot, A mission that plans, Reinforcement learning. `examples/rl_random_search.py`. The tutorials are numbered again (1 to 6).
+
 ## 0.2.0
 
 ### Added

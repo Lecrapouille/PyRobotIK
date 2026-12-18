@@ -2,7 +2,7 @@
 
 [⏫ Tutorials](README.md)
 
-One run that passes proves little. The visitor may come early or late, say her name or not; the cube may lie 2 cm to the left. A robot program is good when it passes in all these variants. In this tutorial, you play many runs in one call and you read their **report**. You need the setup of [the first tutorial](01-play-a-scenario.md): `ROBOTIK_BIN` set, Python started in the plugins folder of RobotIK.
+One run that passes proves little. The visitor may come early or late, say her name or not; the cube may lie 2 cm to the left. A robot program is good when it passes in all these variants. In this tutorial, you play many runs in one call and you read their **report**. You need the setup of [the second tutorial](02-play-a-scenario.md): Python started in the plugins folder of RobotIK.
 
 ## 📋 An experiment file
 
@@ -123,4 +123,4 @@ Play `Reception/scenarios/check_in.scenario.yaml` with `hearing` set to `meaning
 
 ## 🔗 Next
 
-RobotIK simulated everything so far. Next: [Connect your simulator](03-your-simulator.md), to play a scenario in your own simulator.
+`rk.run` and `Experiment` give the verdict at the end of a run. Next: [A mission that plans](04-a-mission-that-plans.md), to follow a run while it happens and give goals to the robot.

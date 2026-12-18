@@ -16,7 +16,7 @@ import pytest
 import pyrobotik as rk
 import pyrobotik
 import pyrobotik.external
-from desk_bridge import Desk
+Desk = importlib.import_module("06_desk_bridge").Desk
 
 
 def test_run_plays_a_scenario(plugins):

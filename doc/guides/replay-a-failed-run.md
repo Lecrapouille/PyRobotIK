@@ -2,11 +2,11 @@
 
 [⏫ Guides](README.md)
 
-Goal: one run of many failed. You find it in the report, you play it again alone with the trace of RobotIK, you fix your program, and you check that the same run now passes. A run is known by its scenario, its seed and the values of its inputs: the same three play the same run again ([The seed](../tutorials/01-play-a-scenario.md#-the-seed)).
+Goal: one run of many failed. You find it in the report, you play it again alone with the trace of RobotIK, you fix your program, and you check that the same run now passes. A run is known by its scenario, its seed and the values of its inputs: the same three play the same run again ([The seed](../tutorials/02-play-a-scenario.md#-the-seed)).
 
 ## 🪜 Steps
 
-The example of this page is the scenario of [the third tutorial](../tutorials/03-your-simulator.md), played by the robot that never says hello (`Silent`), with the seeds 1 and 2. The steps are the same for any scenario; without a backend, leave out the `backend` argument.
+The example of this page is the scenario of [the sixth tutorial](../tutorials/06-your-simulator.md), played by the robot that never says hello (`Silent`), with the seeds 1 and 2. The steps are the same for any scenario; without a backend, leave out the `backend` argument.
 
 1. Keep the report of the runs. Save it when you play them, or read the one you saved:
 

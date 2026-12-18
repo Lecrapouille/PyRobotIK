@@ -29,6 +29,28 @@ When RobotIK refuses a file, `robotik-run` exits with code 1, and the `RobotikEr
 
 The RobotIK messages of a scenario that does not load (an unknown key, a condition with a typo) say "did you mean": the [scenario file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/scenario-file.md) page of RobotIK describes the keys.
 
+## 🤖 Robot, Mission and rl
+
+These names run RobotIK in your process, through the native part of PyRobotIK.
+
+| Message | Cause | Fix |
+|---------|-------|-----|
+| `RobotikError: the native part of PyRobotIK is not built: build RobotIK, then run `python3 bindings/build.py` in the PyRobotIK folder (...)` | `bindings/build.py` was never run | Build RobotIK, then run `python3 bindings/build.py` |
+| `RobotikError: RobotIK was built again after the native part of PyRobotIK (librobotik-rt.so is newer than _robotik_c.so): run `python3 bindings/build.py` in the PyRobotIK folder` | RobotIK was built after the native part: its C++ classes may have changed, and a call could crash Python | Run `python3 bindings/build.py` again |
+| `RobotikError: Robot('robotik.robots.generic.arm6.nope'): robotik.robots.generic.arm6.nope: Pack 'robotik.robots.generic.arm6' has no model 'nope'` | The model id names no model of the pack | Check the id, or give the path of a URDF file |
+| `RobotikError: fk('hand'): Unknown Pinocchio frame: hand` | The robot has no frame of this name (same for `ik` and `pose`) | Give a frame of its URDF file; `robot.tool` is the tool frame |
+| `KeyError: "no joint 'joint9': the joints are joint1, joint2, joint3, joint4, joint5, joint6"` | A joint name that the robot does not have | Take a name of `robot.joints.names` |
+| `ValueError: 2 targets for 6 joints (joint1, joint2, joint3, joint4, joint5, joint6)` | A list of targets that does not give one per joint | Give one target per joint, or a dict for some joints |
+| `RobotikError: the robot is closed` | A call after `close()` or after the `with` block | Open the robot again |
+| `RobotikError: Mission.load('PickAndPlace/scenarios/nope.scenario.yaml'): PickAndPlace/scenarios/nope.scenario.yaml: scenario is not in a plugin package` | The scenario file is not found, or not listed by a package | As for `rk.run`: check the path and the `plugin.yaml` |
+| `RobotikError: achieve: the scenario has no planner (controller: { planner: { domain: ... } }): achieve() needs its PDDL domain` | `achieve` on a scenario whose controller is a behavior tree | Use a scenario with a PDDL planner, or `run()` to play the tree |
+| `RobotikError: achieve: the planner setup has 1 problem(s): - planner.goal: (holding gripper red_cube): expects 1 argument(s)` | A goal that does not fit the predicates of the domain | Read the predicates in the `.domain.pddl` file: `(holding red_cube)` |
+| `RobotikError: achieve: the planner setup has 1 problem(s): - planner.goal: (in blue_cube box): 'blue_cube' is neither an entity with a kind nor a constant` | A goal about an object that the world does not have | Take an object of the world file |
+| `RobotikError: achieve: the run ended at 3.67 s (controller succeeded): call reset() to start again` | A second `achieve` after the run ended (it ends when the goal is reached) | `mission.reset()`, then `achieve` |
+| `RobotikError: evaluate('(distanse robot.tool0 red_cube)'): condition '(distanse robot.tool0 red_cube)': column 2: unknown operator or query 'distanse' (did you mean 'distance'?)` | A condition that does not compile (same for `holds`, and for the `observe` and `reward` of `rl`) | Fix the condition; the [conditions](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/scenario-file.md#-conditions) are those of the assertions |
+
+`ik` that returns None is not an error: no joint values put the frame at the target (out of reach). An error in the C++ of RobotIK that is not caught stops Python: test a new scenario with `rk.run` first, which runs it in another process.
+
 ## 🌐 Your simulator and RobotIK
 
 A message that RobotIK refuses changes nothing: the session stays usable. The number in brackets is the JSON-RPC error code.

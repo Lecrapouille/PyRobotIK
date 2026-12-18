@@ -2,7 +2,7 @@
 
 [⏫ Reference](README.md)
 
-Every public name of PyRobotIK. Import them from `pyrobotik` (`import pyrobotik as rk`), and the session from `pyrobotik.external`. `help(rk.run)` in Python gives the same text as the docstrings. Times are in seconds, distances in metres, angles in radians.
+Every public name of PyRobotIK. Import them from `pyrobotik` (`import pyrobotik as rk`), the session from `pyrobotik.external`, and the environments of reinforcement learning from `rk.rl`. `Robot`, `Mission` and `rk.rl` need the native part (`python3 bindings/build.py`); the other names do not. `help(rk.run)` in Python gives the same text as the docstrings. Times are in seconds, distances in metres, angles in radians.
 
 ```mermaid
 classDiagram
@@ -142,6 +142,104 @@ The results of several runs. A sequence of `Result`: `report[0]`, `len(report)`,
 | `Report.load(path)` | Reads a report that `save` or `robotik-run --report` wrote |
 | `to_json()`, `Report.from_json(data)` | The same, without a file |
 
+## 🤖 Robot
+
+`rk.Robot(model, *, floor=False, floating_base=False)`
+
+One robot alone, simulated by MuJoCo in your process: no scenario, no other object. The clock moves only when you call `step` or `run`. A `with` block closes it.
+
+| Argument | Meaning |
+|----------|---------|
+| `model` | A model id of a RobotIK pack (`"robotik.robots.generic.arm6.robot_6axis"`), or the path of a URDF file |
+| `floor` | Add a floor, for a robot that walks or rolls |
+| `floating_base` | The base is free (a robot that walks); False fixes it to the world (an arm) |
+
+| Name | Meaning |
+|------|---------|
+| `joints` | The `Joints` of the robot |
+| `time` | The simulated time since the start (s) |
+| `tool` | The frame of the tool (`"tool0"`): the default frame of `fk`, `ik` and `pose` |
+| `step(dt=0.01, count=1)` | Advance by `count` steps of `dt` seconds |
+| `run(duration, dt=0.01)` | Advance by `duration` seconds |
+| `fk(frame=None, joints=None)` | Forward kinematics: the `Pose` of `frame` in the frame of the base. `joints` (a list, or a dict by name) computes at other joint values; the robot does not move |
+| `pose(frame=None)` | The `Pose` of `frame` in the world, at the measured joints |
+| `ik(frame=None, position=None, orientation=None, *, seed=None, tolerance=1e-3)` | Inverse kinematics: one value per joint (in the order of `joints.names`) that puts `frame` at `position` (m, in the frame of the base) and `orientation` (quaternion w, x, y, z). `seed`: the joint values to start from. None when no solution is within `tolerance`, checked with `fk`. The robot does not move |
+| `close()` | Free the simulation; a closed robot raises `RobotikError` |
+
+## 🦾 Joints and Joint
+
+`robot.joints` is a mapping from name to `Joint`, in the order of the model: `robot.joints["joint2"]`, `len(robot.joints)`, `for name in robot.joints`.
+
+| Joints | Meaning |
+|--------|---------|
+| `names` | The names of the joints |
+| `positions`, `velocities`, `efforts` | The measured values, one per joint (rad or m; rad/s or m/s; N.m or N) |
+| `targets` | The targets of the motors. Give a list (one per joint) or a dict (`{"joint2": 0.3}`: the others keep their target) |
+| `hold()` | Every joint stays where it is now |
+| `reached(tolerance=0.01)` | True when every joint is at its target within `tolerance` and stopped |
+
+| Joint | Meaning |
+|-------|---------|
+| `name`, `position`, `velocity`, `effort` | Its name and its measured values |
+| `target` | Read or set where its motor takes it |
+| `limits` | A `JointLimits`: `lower`, `upper` (rad or m), `velocity`, `effort` (inf when the model gives none) |
+| `prismatic` | True for a joint that slides (m), False for one that turns (rad) |
+| `spin(velocity)` | Turn (or slide) at a constant speed until another command |
+| `push(effort)` | Apply a constant torque (N.m) or force (N) until another command |
+| `hold()` | Stay where it is now: the target becomes the measured position |
+| `release()` | Stop commanding it: it moves freely (gravity, contacts) |
+| `reached(tolerance=0.01)` | At its target within `tolerance`, and stopped |
+
+## 🎯 Mission
+
+`rk.Mission.load(path, *, seed=None)`
+
+A scenario played in your process, one step at a time: its world, its robot, its controller (behavior tree or planner), its assertions. A `with` block closes it.
+
+| Name | Meaning |
+|------|---------|
+| `robot` | A `RobotView` of the robot of the scenario: `joints`, `fk`, `ik`, `pose`, `tool`, as for `Robot`; no `step`, the clock is the one of the mission |
+| `time` | The simulated time since the reset (s) |
+| `status` | The state of the controller: `"IDLE"`, `"RUNNING"`, `"SUCCESS"`, `"FAILURE"` |
+| `finished` | True once the scenario ended: its controller ended, its `stop_when` held, or its `timeout` passed |
+| `checks` | A `Check` for each assertion, so far |
+| `step(dt=0.01, count=1)` | Advance by `count` steps, or until the end. Returns True while the scenario runs |
+| `run(timeout=None, dt=0.01)` | Advance until the end (or `timeout` more seconds) and return the `Result` |
+| `achieve(*goals, timeout=60)` | Give PDDL literals to the planner as its goal (`"(in red_cube box)"`), then advance until it reaches them (True) or gives up, or the time runs out (False). Needs a scenario whose controller is a planner. One `achieve` per run: the run ends when the goal is reached |
+| `evaluate(condition)` | The value of a condition of RobotIK now (`"(distance robot.tool0 red_cube)"`, `"time"`, a metric); None when it has no value |
+| `holds(condition)` | True when a condition holds now |
+| `result()` | The `Result` so far; final once `finished` is True |
+| `reset(seed=None)` | Start again: the clock at 0, the world as its file says |
+| `close()` | Free the simulation |
+
+## 🏋 rk.rl
+
+`rk.rl.VectorEnv(path, count=8, *, threads=0, seed=0, robot=None, observe=(), reward=None, success=0.0, failure=0.0, control_period=0.05, physics_step=0.01, max_steps=200)`
+
+`count` copies of a scenario, stepped together by C++ threads. It needs numpy. A copy whose episode ends starts again at once, with the next seed. The arrays are views on the memory of RobotIK: copy them to keep them after the next step.
+
+| Argument | Meaning |
+|----------|---------|
+| `threads` | The C++ threads; 0 takes one per core |
+| `seed` | The master seed: copy i, episode k plays the seed derived from (seed, i, k) |
+| `robot` | The id of the robot the policy commands; None takes the only robot |
+| `observe` | Conditions whose values are added to the observation, after the joint positions and speeds |
+| `reward` | The reward of each step: a condition (weight 1), or a dict of conditions and weights. None: 0 |
+| `success`, `failure` | Added to the reward when the scenario ends and passes, or fails |
+| `control_period`, `physics_step` | The time between two actions, and the step of the physics (s) |
+| `max_steps` | Actions per episode before it is cut (`truncated`); 0: the scenario alone ends it |
+
+| Name | Meaning |
+|------|---------|
+| `num_envs`, `action_size`, `observation_size` | The sizes |
+| `joint_names`, `action_low`, `action_high` | The joints the actions command, and their limits |
+| `reset()` | Start every copy; returns the observations, shape (`num_envs`, `observation_size`) |
+| `step(actions)` | `actions` of shape (`num_envs`, `action_size`): the target of each joint. Returns `observations, rewards, terminated, truncated, infos`; `infos[i]["end"]` is `"success"`, `"failure"`, `"time limit"` or `"aborted"` where an episode ended |
+| `action_space`, `observation_space` | Boxes of Gymnasium (needs gymnasium) |
+| `close()` | Free the copies |
+
+`rk.rl.Environment(path, **options)` is one copy, with the API of Gymnasium: `reset(seed=None) -> (observation, info)` and `step(action) -> (observation, reward, terminated, truncated, info)`. The options are those of `VectorEnv`. It is a `gymnasium.Env` when gymnasium is installed.
+
 ## 🔌 Backend
 
 Your simulator, as `Simulation` drives it. Derive from it, or write any class with the three methods.
@@ -172,7 +270,7 @@ Plays a scenario or the runs of an experiment with your backend. `run()` returns
 
 ## 🐞 RobotikError
 
-The error of PyRobotIK: a program not found, a file or an input value that does not load, a host that crashed. Its message quotes the message of RobotIK. `ExternalError` derives from it.
+The error of PyRobotIK: a program not found, a file or an input value that does not load, a host that crashed, a model or a frame not found, a goal the planner refuses, the native part not built. Its message quotes the message of RobotIK. `ExternalError` derives from it.
 
 ## 🌐 pyrobotik.external
 
@@ -202,3 +300,6 @@ The protocol with `robotik-run --external` and `robotik-sim --external`, one ste
 | Variable | Meaning |
 |----------|---------|
 | `ROBOTIK_BIN` | The folder of the RobotIK programs: `<RobotIK>/build/linux-gcc-debug/bin`. Without it, the programs are looked for on the `PATH` |
+| `ROBOTIK_DATA` | The folder of the packs of RobotIK, where `Robot` finds its models. Without it, the native part takes `share/robotik/packs` of the build it was built against |
+| `ROBOTIK_DIR` | For `bindings/build.py`: the folder of RobotIK, if it is not `../Robotik` (same as `--robotik`) |
+| `CXX` | For `bindings/build.py`: the C++ compiler (`g++` by default) |

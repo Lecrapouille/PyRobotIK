@@ -2,6 +2,7 @@
 # Python for RobotIK. The process part (run, Experiment, Simulation) is pure
 # Python and drives the programs of RobotIK; the native part (Robot, Mission,
 # rl) is bindings/robotik_c.cpp, built by bindings/build.py.
+
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
@@ -18,8 +19,7 @@ license = { text = "GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial" }
 packages = ["pyrobotik"]
 
 [tool.setuptools.package-data]
-# Built by bindings/build.py.
-pyrobotik = ["_robotik_c.so", "_robotik_c.json"]
+pyrobotik = ["_robotik_c.so", "_robotik_c.json"]  # Built by bindings/build.py.
 
 [project.optional-dependencies]
 test = ["pytest>=7", "numpy"]
@@ -31,5 +31,4 @@ RobotIK = "https://github.com/Lecrapouille/Robotik"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# No .pytest_cache folder in the repository.
 addopts = "-p no:cacheprovider"

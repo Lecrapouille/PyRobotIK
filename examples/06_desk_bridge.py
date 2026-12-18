@@ -11,13 +11,14 @@ its CheckIn skill succeeds at 2 s. RobotIK plays the visitor: she answers,
 then walks to the desk. A real simulator moves its person where RobotIK puts
 her: here, the script prints where she is every half second.
 
-Usage: desk_bridge.py <desk_external.scenario.yaml or desk_external.experiment.yaml>
+Usage: python3 examples/06_desk_bridge.py <desk_external.scenario.yaml or desk_external.experiment.yaml>
 (set ROBOTIK_BIN to the folder of robotik-run, or put it on the PATH)
 """
 
 import sys
 from pathlib import Path
 
+# Let the script find pyrobotik without `pip install`.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pyrobotik as rk  # noqa: E402
@@ -25,6 +26,11 @@ import pyrobotik as rk  # noqa: E402
 STEP = 0.05  # s: 20 steps per second are enough for people who walk
 
 
+# A Backend is your simulator seen by RobotIK. RobotIK calls its three methods; you never call them yourself:
+#   reset()   once at the start of each run,
+#   advance() at each step: your simulator moves, and says what happened (poses, sentences, values),
+#   apply()   after each step: RobotIK says where the people of the story are, and what they said.
+# RobotIK plays the story (the visitor) and checks the assertions; your simulator owns the robot and the time.
 class Desk(rk.Backend):
     """The pretend simulator: a robot at the origin that greets the visitor, then checks her in."""
 
@@ -62,6 +68,8 @@ class Desk(rk.Backend):
 
 
 def main(path: str) -> None:
+    # Simulation plays a scenario, or every run of an experiment, with this backend. It starts robotik-run with
+    # --external and calls reset, advance and apply until each run ends.
     report = rk.Simulation(path, Desk(verbose=True)).run()
     print(report)
     for result in report:

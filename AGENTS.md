@@ -1,12 +1,14 @@
 # AGENTS.md — context for coding agents
 
 PyRobotIK: the Python door to RobotIK (C++ robotics library, `../Robotik`,
-https://github.com/Lecrapouille/Robotik). Pure Python >= 3.10, no runtime
-dependency. Today it drives the RobotIK hosts (`robotik-run`, `robotik-sim`)
-as processes: play scenarios and experiments, read their reports, connect
-another simulator (external backend, JSON-RPC over TCP). Native bindings
-(Robot, Cell, Mission, RL) are future work: ROADMAP.md (a proposal, not
-the current API).
+https://github.com/Lecrapouille/Robotik). Python >= 3.10, no runtime
+dependency (numpy for `rl`). Two parts: a native part (`bindings/`, a C API
+loaded with ctypes) runs RobotIK in the process: `Robot` (joints, fk, ik),
+`Mission` (a scenario stepped from Python, PDDL goals), `rl.VectorEnv`. A
+process part drives the RobotIK hosts (`robotik-run`, `robotik-sim`): play
+scenarios and experiments, read their reports, connect another simulator
+(external backend, JSON-RPC over TCP). Sensors, Cell, skills in Python are
+future work: ROADMAP.md (a proposal, not the current API).
 
 Read only what the task needs. Load a skill instead of reading the docs:
 
@@ -27,6 +29,11 @@ pyrobotik/_report.py    Check, Result, Report: the JSON report (private module, 
 pyrobotik/_running.py   run(), Experiment (private module, public names)
 pyrobotik/_simulation.py Simulation, Backend, Snapshot (private module, public names)
 pyrobotik/external.py   Session and the protocol types (public module)
+pyrobotik/_native.py    load _robotik_c.so with ctypes (private)
+pyrobotik/_robot.py     Robot, Joints, Joint, RobotView (private module, public names)
+pyrobotik/_mission.py   Mission (private module, public names)
+pyrobotik/rl.py         VectorEnv, Environment (public module, needs numpy)
+bindings/robotik_c.cpp  the C API over RobotIK; bindings/build.py builds it
 tests/                  pytest; integration tests need a RobotIK build
 examples/               runnable scripts, one per use
 doc/                    Diátaxis: tutorials, guides, concepts, reference
@@ -37,6 +44,7 @@ tools/check_links.py    relative links of the Markdown files
 
 ```bash
 pip install -e .
+python3 bindings/build.py              # the native part; again after each RobotIK build
 python3 -m pytest                      # ROBOTIK_BIN=<RobotIK build>/bin, else ../Robotik/build/linux-gcc-debug/bin
 python3 tools/check_links.py
 ```

@@ -1,6 +1,6 @@
 ---
 name: pyrobotik-api
-description: Design, change or extend the public Python API of PyRobotIK (pyrobotik/: run, Result, Report, Experiment, Simulation, Backend, external.Session), add a test, or plan the next level of ROADMAP.md (native bindings, Robot, Cell, Mission, RL). Use for any change under pyrobotik/ or tests/, and before removing or renaming anything public.
+description: Design, change or extend the public Python API of PyRobotIK (pyrobotik/: run, Result, Report, Experiment, Simulation, Backend, external.Session, Robot, Mission, rl.VectorEnv; bindings/robotik_c.cpp), add a test, or plan the next level of ROADMAP.md (sensors, Cell, skills in Python). Use for any change under pyrobotik/ or tests/, and before removing or renaming anything public.
 ---
 
 # PyRobotIK API
@@ -23,10 +23,26 @@ it exists.
 
 | Level | Module | Who | Talks to |
 |-------|--------|-----|----------|
-| facade | `pyrobotik` (`run`, `Experiment`, `Simulation`, `Backend`, `Snapshot`, `Result`, `Report`, `Check`) | everyone | the two below |
+| facade | `pyrobotik` (`run`, `Experiment`, `Simulation`, `Backend`, `Snapshot`, `Result`, `Report`, `Check`, `Robot`, `Mission`, `rl`) | everyone | the levels below |
 | process | `_host.py` (find `robotik-run`, call it with `--report`) | private | `robotik-run` command line + JSON report |
 | protocol | `pyrobotik.external` (`Session`, `Pose`, `Sentence`, `Run`, `Answer`, `Actor`) | bridge authors needing each step | `robotik-run --external` (JSON-RPC 2.0, RobotIK doc/reference/external-simulator.md) |
-| native (future) | `pyrobotik._native` (nanobind) | private, never imported by users | librobotik |
+| native | `_robot.py`, `_mission.py`, `rl.py` over `_native.py` (ctypes) | private loader; users import the facade | `_robotik_c.so`: `bindings/robotik_c.cpp`, a C API (`rk_*`) over librobotik-rt/core/simulation |
+
+Native part rules:
+- C API only (`extern "C"`, `rk_` prefix, handles as `void*`), every
+  function wrapped in `guarded(...)`: a C++ exception becomes a status
+  and `rk_last_error()`, never a crash. ctypes, not nanobind: no Python
+  headers on the target machines.
+- Signatures in `_native._SIGNATURES`; check every status with
+  `_native.check`. A wrong signature crashes Python: test each new call.
+- `bindings/build.py` reads the flags of `src/host/Headless.cpp` in
+  `../Robotik/compile_commands.json`; rebuild after each RobotIK build
+  (`_native._check_fresh` refuses an older library).
+- Errors of the user (unknown frame, condition that does not compile)
+  raise; "no answer" (IK out of reach, unknown value now) returns None.
+- `ROBOTIK_DATA` is set to `<build>/share/robotik/packs` (the asset
+  resolver looks next to the executable, which is Python here);
+  scenarios get `PluginSetup.plugins = <build>/lib/robotik/plugins`.
 
 Users import from `pyrobotik` only (plus `pyrobotik.external` for the
 protocol). Modules starting with `_` may change without notice. A name
@@ -61,8 +77,12 @@ Contracts with RobotIK, check them in its sources before changing code:
 - Quiet by default: a library does not print; `verbose=True` passes the
   output of RobotIK through.
 - One obvious way: do not add an alias or a second spelling.
-- Time: `Session.step(time)` takes an absolute time since the reset; a
-  native `step(dt)` will take a duration. Never mix them.
+- Time: `Session.step(time)` takes an absolute time since the reset;
+  native `step(dt, count)` and `run(duration)` take durations. Never mix them.
+
+## Line breaks
+
+Never break a sentence over several lines in a Markdown file: one paragraph per line (skill `pyrobotik-docs`, "Line breaks").
 
 ## Breaking changes
 
@@ -95,7 +115,7 @@ Never mix a breaking change with a feature in one commit.
   the same code. Docstring examples are doctests, run by
   `tests/test_robotik.py` on `pyrobotik` and `pyrobotik.external`, from a
   folder that links `HelloWorld`, `Reception` and `scenarios_only`
-  (`examples/` is on `sys.path`: `from desk_bridge import Desk`).
+  (`examples/` is on `sys.path`: `importlib.import_module("06_desk_bridge").Desk`; the examples are numbered, so a plain `import` does not work).
 - A public name defined in a `_` module gets `__module__ = "pyrobotik"`
   in `__init__.py` (messages, `help()`, doctest discovery): add new ones
   to that loop.

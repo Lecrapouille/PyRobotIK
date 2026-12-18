@@ -45,7 +45,7 @@ tests/test_scenarios.py .........                                        [100%]
 ============================== 9 passed in 0.40s ===============================
 ```
 
-When a run fails, pytest prints the `Result`: its seed and its inputs to play it again, its outcome, and the names of the assertions that failed. The second argument of `assert` adds the details of each failed assertion (`result.failures`). Here, the robot of [the third tutorial](../tutorials/03-your-simulator.md#-a-run-that-fails) that never says hello:
+When a run fails, pytest prints the `Result`: its seed and its inputs to play it again, its outcome, and the names of the assertions that failed. The second argument of `assert` adds the details of each failed assertion (`result.failures`). Here, the robot of [the sixth tutorial](../tutorials/06-your-simulator.md#-a-run-that-fails) that never says hello:
 
 ```text
 E       AssertionError: [Check(name='she answers', phase='eventually', verdict='FAIL', ok=False, detail='(said visitor hi) = 0, never true', time=2.8, value=0, expected='!= 0')]
@@ -61,5 +61,5 @@ E        +  where False = Result('desk_external', case='default', seed=0, passed
 
 ## 🔗 See also
 
-- [Many runs in one call](../tutorials/02-many-runs.md): inputs, seeds, reports.
+- [Many runs in one call](../tutorials/03-many-runs.md): inputs, seeds, reports.
 - [Play a failed run again](replay-a-failed-run.md): once a test fails.

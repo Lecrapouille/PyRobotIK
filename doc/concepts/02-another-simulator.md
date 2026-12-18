@@ -56,6 +56,6 @@ Nothing is simulated in RobotIK. A range sensor of the world file sees nothing, 
 
 ## 🔗 See also
 
-- [Connect your simulator](../tutorials/03-your-simulator.md): a backend from start to end.
+- [Connect your simulator](../tutorials/06-your-simulator.md): a backend from start to end.
 - [Own the loop of your simulator](../guides/own-the-loop.md): the session, step by step.
 - [Another simulator](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/external-simulator.md) in RobotIK: the protocol.

@@ -112,7 +112,8 @@ class Simulation:
     you need the whole report. Use `pyrobotik.external.Session` when your program must own the loop.
 
     Example:
-        >>> from desk_bridge import Desk          # examples/desk_bridge.py: a pretend simulator
+        >>> import importlib                      # examples/06_desk_bridge.py: a pretend simulator
+        >>> Desk = importlib.import_module("06_desk_bridge").Desk
         >>> report = Simulation("scenarios_only/experiments/desk_external.experiment.yaml", Desk()).run()
         >>> report.passed, len(report)
         (True, 2)
