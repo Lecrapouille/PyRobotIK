@@ -1,0 +1,91 @@
+---
+name: pyrobotik-api
+description: Design, change or extend the public Python API of PyRobotIK (pyrobotik/: run, Result, Report, Experiment, Simulation, Backend, external.Session), add a test, or plan the next level of ROADMAP.md (native bindings, Robot, Cell, Mission, RL). Use for any change under pyrobotik/ or tests/, and before removing or renaming anything public.
+---
+
+# PyRobotIK API
+
+## Check the required information
+
+Before making changes, check that the request and the available project sources
+provide all information needed for the task. Read the relevant files first.
+If required information is still missing or ambiguous, ask the user precise
+questions and wait for their answers before making changes that depend on them.
+Do not replace missing information with assumptions. Work that does not depend
+on those answers can continue.
+
+PyRobotIK = intent-level Python facade of RobotIK (C++, `../Robotik`). Not
+a translation of the C++ classes. Users: students, researchers. Every main
+feature shows in 3 lines. ROADMAP.md = target API (proposal); only part of
+it exists.
+
+## Layers
+
+| Level | Module | Who | Talks to |
+|-------|--------|-----|----------|
+| facade | `pyrobotik` (`run`, `Experiment`, `Simulation`, `Backend`, `Snapshot`, `Result`, `Report`, `Check`) | everyone | the two below |
+| process | `_host.py` (find `robotik-run`, call it with `--report`) | private | `robotik-run` command line + JSON report |
+| protocol | `pyrobotik.external` (`Session`, `Pose`, `Sentence`, `Run`, `Answer`, `Actor`) | bridge authors needing each step | `robotik-run --external` (JSON-RPC 2.0, RobotIK doc/reference/external-simulator.md) |
+| native (future) | `pyrobotik._native` (nanobind) | private, never imported by users | librobotik |
+
+Users import from `pyrobotik` only (plus `pyrobotik.external` for the
+protocol). Modules starting with `_` may change without notice. A name
+public in `__all__` is a promise.
+
+Contracts with RobotIK, check them in its sources before changing code:
+- report JSON: `src/RobotIK/Simulation/Package/RunReport.cpp` `writeJson`;
+- command line: `src/host/Headless.cpp` `usage`/`parse` (`--seed`,
+  `--input n=v`, `--report`, `--trace`, `--external port`);
+- exit codes: 0 all runs passed, 2 a run failed, 1 load error;
+- verdicts: `PENDING`, `PASS`, `FAIL`, `N/A` (Assertions.cpp `toString`).
+
+## Design rules (ROADMAP.md §14)
+
+| Avoid | Prefer |
+|-------|--------|
+| `getX()` / `setX()` | property `x` / `x = value` |
+| typed units (`Seconds(0.01)`) | bare float, SI (s, m, rad), unit in docstring |
+| `Result<T>`, status codes | exceptions (`RobotikError` and subclasses) |
+| `std::optional` | `None` |
+| handles, ids | names (str) |
+| builders, config objects | keyword arguments with defaults |
+| manual loop | `run()` |
+| mandatory inheritance | duck typing; a base class only to give defaults |
+| one class per C++ struct | frozen dataclasses, dicts, tuples |
+
+- Type hints on every public signature (`from __future__ import annotations`).
+- Python >= 3.10, standard library only at runtime (numpy etc. optional,
+  later, behind extras).
+- Frozen dataclasses for values; `__repr__` short enough for a pytest
+  failure line (`Result.__repr__`).
+- Quiet by default: a library does not print; `verbose=True` passes the
+  output of RobotIK through.
+- One obvious way: do not add an alias or a second spelling.
+- Time: `Session.step(time)` takes an absolute time since the reset; a
+  native `step(dt)` will take a duration. Never mix them.
+
+## Breaking changes
+
+Removing or renaming anything in `__all__`, a public method, an argument,
+or changing a return type or meaning = breaking. Do it in its own commit:
+
+- subject starts with `!`-marked type: `pyrobotik!: remove Pose.message`;
+- body: what was removed, why, the replacement, a before/after snippet;
+- footer: `BREAKING CHANGE: <one line>`;
+- bump the minor version in pyproject.toml (0.x) and add the entry to
+  CHANGELOG.md under "Breaking".
+
+Never mix a breaking change with a feature in one commit.
+
+## Tests
+
+- `python3 -m pytest` (tests/): unit tests run without RobotIK; the
+  integration tests find the RobotIK build through `ROBOTIK_BIN`, else
+  `../Robotik/build/linux-gcc-debug/bin`, and are skipped without it.
+- The historical script still runs:
+  `python3 tests/test_external_session.py $B/bin/robotik-run $F/scenarios/desk_external.scenario.yaml $F/experiments/desk_external.experiment.yaml`
+  (B, F: README.md).
+- Every docstring `Example:` and every doc snippet has a test that runs
+  the same code.
+- Documentation: skill `pyrobotik-docs`. YAML of scenarios: skill
+  `robotik-scenario`.
