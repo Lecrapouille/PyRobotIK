@@ -79,9 +79,6 @@ class Pose:
         """A pose turned about Z only (rad, 0 faces +X)."""
         return Pose((x, y, z), (math.cos(yaw / 2.0), 0.0, 0.0, math.sin(yaw / 2.0)))
 
-    def message(self) -> dict[str, list[float]]:
-        return {"position": list(self.position), "quaternion": list(self.orientation)}
-
 
 @dataclass(frozen=True)
 class Sentence:
@@ -291,7 +288,7 @@ class Session:
         values: Mapping[str, float] | None,
     ) -> Answer:
         if poses:
-            params["poses"] = {entity: pose.message() for entity, pose in poses.items()}
+            params["poses"] = {entity: _pose(pose) for entity, pose in poses.items()}
         if joints:
             params["joints"] = {robot: dict(positions) for robot, positions in joints.items()}
         if values:
@@ -344,6 +341,11 @@ def _ended(process: subprocess.Popen[str]) -> str:
             killer = f"signal {-process.returncode}"
         return f"{name} crashed ({killer}; its last messages are above)"
     return f"{name} exited with code {process.returncode} (its last messages are above)"
+
+
+def _pose(pose: Pose) -> dict[str, list[float]]:
+    """A pose as the protocol writes it."""
+    return {"position": list(pose.position), "quaternion": list(pose.orientation)}
 
 
 def _run(run: dict[str, Any]) -> Run:
