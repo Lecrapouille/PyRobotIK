@@ -94,6 +94,7 @@ def library() -> ctypes.CDLL:
             "PyRobotIK folder (Robot, Mission and rl need it; run() and Experiment do not)"
         )
     _build = build_folder()
+    _check_fresh(_build)
     if _build is not None and DATA_VARIABLE not in os.environ:
         # The models (packs) are found next to the program in RobotIK; the program is Python here.
         packs = _build / "share" / "robotik" / "packs"
@@ -109,6 +110,21 @@ def library() -> ctypes.CDLL:
         function.argtypes = arguments
     _library = loaded
     return loaded
+
+
+def _check_fresh(build: Path | None) -> None:
+    """Refuse a library older than the libraries of RobotIK: the C++ classes may have changed since, and the first
+    call would crash Python instead of raising an error."""
+    if build is None:
+        return
+    built = LIBRARY.stat().st_mtime
+    for name in ("rt", "core", "simulation"):
+        linked = build / "lib" / f"librobotik-{name}.so"
+        if linked.exists() and linked.resolve().stat().st_mtime > built:
+            raise RobotikError(
+                f"RobotIK was built again after the native part of PyRobotIK ({linked.name} is newer than "
+                f"{LIBRARY.name}): run `python3 bindings/build.py` in the PyRobotIK folder"
+            )
 
 
 def plugins_folder() -> bytes:

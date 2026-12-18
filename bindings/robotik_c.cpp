@@ -546,6 +546,7 @@ RK_API int rk_inverse_kinematics(void* p_handle, int p_kind, char const* p_frame
     return guarded(-1, [&] {
         robotik::Robot& robot = robotOf(p_handle, p_kind);
         auto const goal = static_cast<robotik::IkGoal>(p_goal);
+        (void)robot.requireFramePose(p_frame); // an unknown frame is an error, not "out of reach"
         std::optional<std::vector<double>> const q =
             p_seed == nullptr
                 ? robot.inverseKinematics(p_frame, readPose(p_target), goal)
@@ -655,6 +656,13 @@ RK_API char const* rk_simulation_evaluate(void* p_sim, char const* p_condition)
 {
     return guarded<char const*>(nullptr, [&] {
         auto* h = static_cast<SimulationHandle*>(p_sim);
+        // A condition that does not compile is an error, not a value unknown now.
+        auto const compiled = robotik::compileCondition(
+            p_condition, h->simulation().mission().vocabulary());
+        if (!compiled)
+        {
+            throw std::runtime_error(compiled.error());
+        }
         robotik::Evaluation const e = h->simulation().evaluate(p_condition);
         h->text = nlohmann::json{ { "known", e.known },
                                   { "holds", e.holds },

@@ -5,6 +5,7 @@
 
 """Tests of the native part (Robot, Mission, rl), skipped when bindings/build.py was not run."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -55,11 +56,28 @@ def test_forward_and_inverse_kinematics_agree(arm):
         arm.ik()
     with pytest.raises(rk.RobotikError, match="nope"):
         arm.fk("nope")
+    with pytest.raises(rk.RobotikError, match="nope"):
+        arm.ik("nope", position=(0.4, 0.0, 0.5))               # an unknown frame is not "out of reach"
 
 
 def test_a_missing_model_is_an_error():
     with pytest.raises(rk.RobotikError, match="robotik.robots.none"):
         rk.Robot("robotik.robots.none.model")
+
+
+def test_a_library_older_than_robotik_is_refused(tmp_path, monkeypatch):
+    from pyrobotik import _native
+    library = tmp_path / "_robotik_c.so"
+    library.write_bytes(b"")
+    (tmp_path / "lib").mkdir()
+    newer = tmp_path / "lib" / "librobotik-core.so"
+    newer.write_bytes(b"")
+    os.utime(library, (1, 1))
+    monkeypatch.setattr(_native, "LIBRARY", library)
+    with pytest.raises(rk.RobotikError, match="bindings/build.py"):
+        _native._check_fresh(tmp_path)
+    os.utime(newer, (0, 0))
+    _native._check_fresh(tmp_path)
 
 
 def test_a_mission_reaches_a_goal_with_its_planner(plugins):
@@ -68,6 +86,8 @@ def test_a_mission_reaches_a_goal_with_its_planner(plugins):
         assert mission.achieve("(in red_cube box)") and mission.status == "SUCCESS"
         assert mission.holds("(inside red_cube box)")
         assert mission.evaluate("(distance robot.tool0 red_cube)") is not None
+        with pytest.raises(rk.RobotikError, match="did you mean 'distance'"):
+            mission.evaluate("(distanse robot.tool0 red_cube)")
         result = mission.run()
         assert result.passed and result.scenario == "pick_and_place_pddl"
         with pytest.raises(rk.RobotikError, match="call reset"):
