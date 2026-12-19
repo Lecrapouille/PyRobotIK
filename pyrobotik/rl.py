@@ -94,9 +94,10 @@ class VectorEnv:
         control_period: The time between two actions (s of the scenario).
         physics_step: The step of the physics (s); `control_period / physics_step` physics steps per action.
         max_steps: Actions per episode before it is cut (`truncated`); 0: no cut, the scenario ends it.
-        view: Shows copy 0 in 3D: an `rk.Viewer` (a window, drawn by itself after the steps) or an `rk.Offscreen`
-            (pictures, `picture`). Give one whose `cameras` is False (the default): copy 0 then learns as the
-            others, and its steps on a C++ thread use no GPU. None: no view.
+        view: Shows copies in 3D: an `rk.Viewer` (a window, drawn by itself after the steps) or an `rk.Offscreen`
+            (pictures, `picture`). A view of one tile shows copy 0; a `grid=(4, 4)` shows the first 16 copies side
+            by side. Give one whose `cameras` is False (the default): the copies shown then learn as the others,
+            and their steps on the C++ threads use no GPU. None: no view.
 
     Raises:
         RobotikError: The scenario does not load, a condition does not compile, numpy or the native part is
@@ -122,13 +123,14 @@ class VectorEnv:
     ):
         np = _numpy()
         library = _native.library()
-        maker, _kept = _viewer.maker_of(view)
+        maker, _kept = _viewer.maker_of(view, tiles=True)
         rewards = {} if reward is None else ({reward: 1.0} if isinstance(reward, str) else dict(reward))
         weights = (c_double * max(1, len(rewards)))(*rewards.values())
         handle = library.rk_pool_open(
             os.fspath(path).encode(), _native.plugins_folder(), (robot or "").encode(), int(count), int(threads),
             int(seed), "\n".join(observe).encode(), "\n".join(rewards).encode(), weights, float(success),
             float(failure), float(control_period), float(physics_step), int(max_steps), maker,
+            min(_viewer.count_tiles(view), int(count)) if count > 0 else 0,
         )
         if not handle:
             _viewer.abandon(view)
@@ -223,7 +225,8 @@ class VectorEnv:
         return self._observations, self._rewards, terminated, truncated, infos
 
     def picture(self, width: int = 640, height: int = 480) -> Any:
-        """A picture of copy 0 from the camera of its view (RGB, top row first).
+        """A picture of the copies shown, from the camera of the view (RGB, top row first): copy 0, or the whole
+        grid of the view.
 
         Returns:
             A numpy array of shape (height, width, 3) of uint8.

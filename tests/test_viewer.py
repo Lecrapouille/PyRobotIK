@@ -10,6 +10,7 @@ learning environments. Skipped without the view part of RobotIK or without an Op
 import pytest
 
 import pyrobotik as rk
+import pyrobotik._viewer
 from pyrobotik import _native
 
 np = pytest.importorskip("numpy")
@@ -108,3 +109,58 @@ def test_an_environment_renders_rgb_arrays(plugins):
 def test_an_unknown_render_mode_is_refused(plugins):
     with pytest.raises(ValueError, match="render_mode"):
         rk.rl.Environment(plugins / "HelloWorld" / "scenarios" / "hello.scenario.yaml", render_mode="video")
+
+
+@pytest.fixture
+def grid():
+    try:
+        view = rk.Offscreen(grid=(2, 2))
+    except rk.RobotikError as error:
+        pytest.skip(f"no OpenGL context without a window: {error}")
+    yield view
+    view.close()
+
+
+def test_a_grid_shows_the_first_copies_side_by_side(grid, plugins):
+    scenario = plugins / "HelloWorld" / "scenarios" / "hello.scenario.yaml"
+    with rk.rl.VectorEnv(scenario, count=6, max_steps=0, view=grid) as env:
+        observations = env.reset()
+        before = env.picture(192, 192)
+        # Copy 0 holds its joints where they are; the others turn their first joint, more and more.
+        actions = observations[:, : env.action_size].copy()
+        actions[:, 0] += 0.6 * np.arange(env.num_envs, dtype=np.float32)
+        for _ in range(30):
+            env.step(actions)
+        after = env.picture(192, 192)
+    assert after.shape == (192, 192, 3)
+    changed = np.abs(after.astype(int) - before.astype(int)).sum(axis=2) > 6
+    tiles = [changed[r * 96:(r + 1) * 96, c * 96:(c + 1) * 96].mean() for r in range(2) for c in range(2)]
+    assert tiles[0] < 0.01 and min(tiles[1:]) > 0.01, tiles
+
+
+def test_a_grid_is_for_the_copies_of_a_vector_env(grid, plugins):
+    with pytest.raises(ValueError, match="VectorEnv"):
+        rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=grid)
+    with pytest.raises(ValueError, match="VectorEnv"):
+        rk.run(plugins / "HelloWorld/scenarios/reach.scenario.yaml", view=grid)
+    with pytest.raises(ValueError, match="column"):
+        rk.Offscreen(grid=(0, 2))
+
+
+def test_the_pace_starts_again_after_a_reset(monkeypatch):
+    # A window that never opens: only the pace of _follow is tested, with a clock of the wall that the test moves.
+    viewer = rk.Viewer.__new__(rk.Viewer)
+    viewer.speed, viewer._start, viewer._last_now, viewer._last_draw = 1.0, None, 0.0, float("inf")
+    wall = [0.0]
+    slept = []
+    monkeypatch.setattr(pyrobotik._viewer.time, "monotonic", lambda: wall[0])
+
+    def sleep(seconds: float) -> None:
+        slept.append(seconds)
+        wall[0] += seconds
+
+    monkeypatch.setattr(pyrobotik._viewer.time, "sleep", sleep)
+    for episode in range(2):
+        for step in range(1, 11):
+            viewer._follow(0.05 * step)   # each episode starts again at 0.05 s, as after VectorEnv.reset()
+    assert sum(slept) == pytest.approx(2 * 0.45)

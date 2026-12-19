@@ -11,11 +11,12 @@ distance between the tool and the base of the robot, at each step. The best cand
 centre of the next one, with half the spread. The 128 copies run together in the C++ threads of RobotIK.
 
 Usage: python3 examples/05_rl_random_search.py [--gui] [<HelloWorld/scenarios/hello.scenario.yaml>]
-(needs the native part, python3 bindings/build.py, and numpy). --gui then shows one arm that plays the targets
-learnt, in a window of RobotIK: 128 copies are too many to watch while they learn.
+(needs the native part, python3 bindings/build.py, and numpy). --gui shows the first 16 copies while they learn,
+side by side in a window of RobotIK, in real time; then one arm plays the targets learnt.
 """
 
 import argparse
+import contextlib
 import sys
 from pathlib import Path
 
@@ -33,8 +34,11 @@ STEPS = 30        # actions per episode: 1.5 s with the default control period o
 GENERATIONS = 5
 
 
-def learn(scenario: str = SCENARIO) -> dict[str, float]:
-    """Find joint targets that bring the tool close to the base of the arm; return them by joint name."""
+def learn(scenario: str = SCENARIO, view: rk.Viewer | None = None) -> dict[str, float]:
+    """Find joint targets that bring the tool close to the base of the arm; return them by joint name.
+
+    `view` shows the first copies while they learn: as many as its grid has tiles.
+    """
     # 1. Go to the folder of the plugin packages of RobotIK: the paths of scenarios start there (HelloWorld/...).
     _plugins.go()
 
@@ -43,7 +47,7 @@ def learn(scenario: str = SCENARIO) -> dict[str, float]:
     #    The reward is a condition of RobotIK, with a weight: -1 × the distance between the tool and the base.
     #    Higher is better, so the arm learns to fold. An episode ends after STEPS actions.
     env = rk.rl.VectorEnv(scenario, count=128, seed=1, max_steps=STEPS,
-                          reward={"(distance robot.tool0 robot.base_link)": -1.0})
+                          reward={"(distance robot.tool0 robot.base_link)": -1.0}, view=view)
     rng = np.random.default_rng(0)
 
     # 3. Random search, the simplest learning: start from 0, try 128 random variations around the best,
@@ -86,9 +90,13 @@ def show(targets: dict[str, float], seconds: float = 3.0) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("scenario", nargs="?", default=SCENARIO, help="the scenario of the copies")
-    parser.add_argument("--gui", action="store_true", help="then show the arm that plays the targets learnt")
+    parser.add_argument("--gui", action="store_true", help="watch 16 copies learn, then the arm play the targets")
     options = parser.parse_args()
-    best = learn(options.scenario)
+    # A grid of 4 x 4 tiles: copy 0 (the best of the last generation) at the top left, then 15 new candidates.
+    watching = (rk.Viewer("The first 16 copies of each generation", grid=(4, 4), speed=1.0) if options.gui
+                else contextlib.nullcontext())
+    with watching as viewer:
+        best = learn(options.scenario, viewer)
     print("best targets", best)
     if options.gui:
         show(best)

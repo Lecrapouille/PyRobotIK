@@ -85,6 +85,8 @@ best targets {'joint1': 1.58, 'joint2': 1.4, 'joint3': 2.23, 'joint4': 0.05, 'jo
 
 The **return** is the sum of the rewards of an episode. The mean return of the 128 copies went from −29.5 to −11.7: the candidates folded the arm more and more. 640 episodes took about 4 seconds. Random search is the simplest policy search; a neural network policy trained by PPO follows the same loop, with the observations as its input.
 
+To watch the copies learn, run the example with `--gui`. A window of 4 x 4 tiles shows the first 16 copies of each generation in real time: copy 0, the best candidate so far, at the top left, and 15 new candidates around it. Then one arm plays the targets learnt. The window does not change the results: the copies shown learn as the others ([Watch a robot in 3D](../guides/watch-in-3d.md#-watch-the-copies-learn)).
+
 ## 🏋 With Gymnasium
 
 [Gymnasium](https://gymnasium.farama.org) is the common interface of the libraries of reinforcement learning. Install it (`pip install gymnasium`), and `rk.rl.Environment` is a `gymnasium.Env` of one copy, with `action_space` and `observation_space`:

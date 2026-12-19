@@ -67,6 +67,7 @@ class Mission:
                 screen, `picture`). None: no view.
 
         Raises:
+            ValueError: `view` has a grid of more than one tile (a grid is for an `rl.VectorEnv`).
             RobotikError: The scenario or its package does not load; the native part is not built.
         """
         library = _native.library()

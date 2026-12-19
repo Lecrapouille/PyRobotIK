@@ -31,7 +31,7 @@ Run the commands below from the PyRobotIK folder. The scripts 01 to 05 find Robo
 | [02_plan_mission.py](02_plan_mission.py) | Give a goal to the planner ("put the red cube in the box"), then check it. `--gui`: watch the arm pick the cube | native part |
 | [03_play_scenarios.py](03_play_scenarios.py) | Play a scenario once, then 60 times (inputs × seeds), and save the report | `robotik-run` |
 | [04_test_scenarios.py](04_test_scenarios.py) | The same scenarios as pytest tests | `robotik-run`, pytest |
-| [05_rl_random_search.py](05_rl_random_search.py) | Learn joint targets on 128 copies of a scenario (reinforcement learning). `--gui`: then watch the arm play what it learnt | native part, numpy |
+| [05_rl_random_search.py](05_rl_random_search.py) | Learn joint targets on 128 copies of a scenario (reinforcement learning). `--gui`: watch 16 copies learn side by side, then the arm play what it learnt | native part, numpy |
 | [06_desk_bridge.py](06_desk_bridge.py) | Connect your own simulator: a pretend simulator written as a `Backend` | `robotik-run` |
 | [07_desk_session.py](07_desk_session.py) | The same simulator, but your program owns the simulation loop (`Session`) | `robotik-run` |
 

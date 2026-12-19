@@ -79,7 +79,7 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_simulation_achieve": (c_int, [c_void_p, c_char_p]),
     "rk_run": (c_char_p, [c_char_p, c_longlong, c_char_p, c_char_p, c_char_p, c_int, _MAKER, STEPPED, c_void_p]),
     "rk_pool_open": (c_void_p, [c_char_p, c_char_p, c_char_p, c_int, c_int, c_ulonglong, c_char_p, c_char_p,
-                                _DOUBLES, c_double, c_double, c_double, c_double, c_int, _MAKER]),
+                                _DOUBLES, c_double, c_double, c_double, c_double, c_int, _MAKER, c_int]),
     "rk_pool_close": (None, [c_void_p]),
     "rk_pool_sizes": (c_int, [c_void_p, POINTER(c_longlong)]),
     "rk_pool_buffers": (c_int, [c_void_p, POINTER(POINTER(ctypes.c_float)), POINTER(POINTER(ctypes.c_float)),
@@ -94,8 +94,8 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
 #: The functions of robotik_viewer_c.h (librobotik-viewer-c.so).
 _VIEWER_SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rkv_last_error": (c_char_p, []),
-    "rkv_window_open": (c_void_p, [c_char_p, c_int, c_int, c_int]),
-    "rkv_offscreen_open": (c_void_p, [c_int]),
+    "rkv_window_open": (c_void_p, [c_char_p, c_int, c_int, c_int, c_int, c_int]),
+    "rkv_offscreen_open": (c_void_p, [c_int, c_int, c_int]),
     "rkv_close": (None, [c_void_p]),
     "rkv_maker": (ViewMaker, [c_void_p]),
     "rkv_detach": (None, [c_void_p]),

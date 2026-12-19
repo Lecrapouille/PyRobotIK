@@ -367,6 +367,7 @@ class Robot(_Body):
             `rk.Offscreen` (pictures without a screen, `picture`). None: no view.
 
     Raises:
+        ValueError: `view` has a grid of more than one tile (a grid is for an `rl.VectorEnv`).
         RobotikError: The model is not found, or its URDF is wrong; the native part is not built.
     """
 

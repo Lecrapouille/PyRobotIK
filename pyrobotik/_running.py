@@ -78,7 +78,7 @@ def run(
 
     Raises:
         ValueError: `path` is an experiment or a factory: use `Experiment`; `view` is given with `backend` or
-            `executable`.
+            `executable`, or has a grid of more than one tile.
         RobotikError: robotik-run is not found, the scenario or an input value does not load (the message of RobotIK
             says why), or robotik-run crashed.
     """

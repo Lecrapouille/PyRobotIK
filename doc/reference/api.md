@@ -263,7 +263,7 @@ A scenario played in your process, one step at a time: its world, its robot, its
 | `success`, `failure` | Added to the reward when the scenario ends and passes, or fails |
 | `control_period`, `physics_step` | The time between two actions, and the step of the physics (s) |
 | `max_steps` | Actions per episode before it is cut (`truncated`); 0: the scenario alone ends it |
-| `view` | A `Viewer` or an `Offscreen` that shows copy 0 only; give one with `cameras=False` (the default) |
+| `view` | A `Viewer` or an `Offscreen` that shows copy 0, or the first copies side by side with a `grid`; give one with `cameras=False` (the default) |
 
 | Name | Meaning |
 |------|---------|
@@ -272,14 +272,14 @@ A scenario played in your process, one step at a time: its world, its robot, its
 | `reset()` | Start every copy; returns the observations, shape (`num_envs`, `observation_size`) |
 | `step(actions)` | `actions` of shape (`num_envs`, `action_size`): the target of each joint. Returns `observations, rewards, terminated, truncated, infos`; `infos[i]["end"]` is `"success"`, `"failure"`, `"time limit"` or `"aborted"` where an episode ended |
 | `action_space`, `observation_space` | Boxes of Gymnasium (needs gymnasium) |
-| `picture(width=640, height=480)` | A picture of copy 0 from the camera of its view |
+| `picture(width=640, height=480)` | A picture of the copies shown from the camera of the view: copy 0, or the whole grid |
 | `close()` | Free the copies |
 
 `rk.rl.Environment(path, *, render_mode=None, render_size=(640, 480), **options)` is one copy, with the API of Gymnasium: `reset(seed=None) -> (observation, info)` and `step(action) -> (observation, reward, terminated, truncated, info)`. The options are those of `VectorEnv`. It is a `gymnasium.Env` when gymnasium is installed. `render_mode="human"` opens a window that follows the steps; `render_mode="rgb_array"` makes `render()` return a picture of `render_size` (width, height). The view only watches: the episodes are the same with and without it.
 
 ## 🪟 Viewer and Offscreen
 
-`rk.Viewer(title="RobotIK", width=1280, height=720, *, cameras=False, speed=None)` and `rk.Offscreen(*, cameras=False)`
+`rk.Viewer(title="RobotIK", width=1280, height=720, *, cameras=False, speed=None, grid=(1, 1))` and `rk.Offscreen(*, cameras=False, grid=(1, 1))`
 
 The 3D view of RobotIK, the scene of robotik-sim without its panels. Give one as `view=` when you open a `Robot`, a `Mission` or a `VectorEnv`: the robots load their 3D models into it, so it cannot be added later. Open it first, and step the object in the thread that opened it. Close the object before its view; a `with` block closes it.
 
@@ -288,6 +288,7 @@ A `Viewer` is a window. The object draws it by itself after its steps, at most 6
 | Name | Meaning |
 |------|---------|
 | `cameras` | True gives their pictures to the cameras of the robots, as robotik-sim does. False only watches: the robots see what they see without a view, so the run is the same with and without it |
+| `grid` | The tiles across and down. (1, 1) shows one object; a larger grid shows the first copies of a `VectorEnv` side by side, and the other objects refuse it (`ValueError`) |
 | `speed` | `Viewer` only. None: the steps do not wait, and a short scenario passes in a blink. A number: the steps wait so that the simulation goes this many times as fast as the clock (1.0: real time). Only the pace changes, not the run |
 | `is_open` | `Viewer` only: False once the user closed the window |
 | `draw(now)` | `Viewer` only: draw now, whatever the time since the last picture; `now` is the clock of the object (s) |

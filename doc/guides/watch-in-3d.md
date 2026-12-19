@@ -22,9 +22,27 @@ The mission draws the window by itself after its steps, in `run` and `achieve` t
 
 `speed=1.0` makes the steps wait for the clock of the wall. Without it, the steps do not wait: this scenario of 8 s then passes in less than a second, and you see only a blink. `speed=0.5` shows it at half speed.
 
-`rk.Robot(model, view=viewer)` and `rk.rl.VectorEnv(path, count, view=viewer)` take a view the same way. A `VectorEnv` shows its copy 0 only.
+`rk.Robot(model, view=viewer)` and `rk.rl.VectorEnv(path, count, view=viewer)` take a view the same way. A `VectorEnv` shows its copy 0, or a grid of copies ([below](#-watch-the-copies-learn)).
 
 Step the object in the thread that opened the window. Close the object before the window: the `with` blocks above do it in the right order. When the user closes the window, the simulation goes on without it, and `viewer.is_open` becomes False.
+
+## 🧩 Watch the copies learn
+
+A `VectorEnv` of 128 copies is hard to follow through one of them. Give the view a grid: it shows the first copies side by side, one per tile, in reading order (copy 0 at the top left).
+
+```python
+with rk.Viewer("16 candidates", grid=(4, 4), speed=1.0) as viewer:
+    with rk.rl.VectorEnv("HelloWorld/scenarios/hello.scenario.yaml", count=128, view=viewer) as env:
+        observations = env.reset()
+        for _ in range(30):
+            observations, rewards, terminated, truncated, infos = env.step(policy(observations))
+```
+
+The 128 copies still learn in the C++ threads; the window draws the first 16 between two steps. The mouse turns the cameras of every tile together. `rk.Offscreen(grid=(4, 4))` gives the same grid without a screen: `env.picture(960, 720)` is then one picture of the 16 tiles, here 16 candidates that turn the first joint more and more:
+
+![Sixteen copies of the HelloWorld arm in a grid of 4 x 4 tiles; from one tile to the next, the arm turns further.](images/mosaic.png)
+
+`examples/05_rl_random_search.py --gui` shows the 16 first candidates of each generation this way. A grid is for the copies of a `VectorEnv`: `Robot`, `Mission.load`, `rk.run` and `rl.Environment` refuse a view of more than one tile (`ValueError`).
 
 ## 📸 Take pictures without a screen
 
@@ -71,5 +89,5 @@ By default, a view only watches (`cameras=False`): the cameras of the robots get
 
 ## 🚧 Limits
 
-- One view at a time in a script, and one scene in it: a `VectorEnv` shows its copy 0, not a grid of copies.
+- One view at a time in a script. A grid shows the first copies of a `VectorEnv`, not copies chosen by their index, and its tiles have no text (no number, no return).
 - No window in the web page of RobotIK, and `Offscreen` works on Linux only.

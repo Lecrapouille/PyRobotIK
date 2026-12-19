@@ -30,9 +30,11 @@ FRAMES_PER_SECOND = 60.0
 class _View:
     """What `Viewer` and `Offscreen` share: the handle, the maker given to RobotIK, and the object drawn."""
 
-    def __init__(self, handle: int | None, what: str):
+    def __init__(self, handle: int | None, what: str, grid: tuple[int, int]):
         if not handle:
             raise RobotikError(f"{what}: {_native.viewer_error()}")
+        #: The tiles across and down: (1, 1) shows one object.
+        self.grid = grid
         self._pointer: c_void_p | None = c_void_p(handle)
         self._owner: object | None = None
         self._last_draw = 0.0
@@ -90,7 +92,8 @@ class Viewer(_View):
     """A window that shows a robot or a scenario in 3D, as robotik-sim does, without its panels.
 
     Give it as `view=` when you open a `Robot`, a `Mission` or a learning environment. The object then draws the
-    window by itself after its steps, at most 60 times a second. By default the simulation runs as fast as without
+    window by itself after its steps, at most 60 times a second. With `grid=(4, 4)`, the window shows the first 16
+    copies of an `rl.VectorEnv` side by side; the mouse moves the cameras of every tile together. By default the simulation runs as fast as without
     the window, often much faster than real time; give `speed=1.0` to watch it at the pace of the clock. The left
     button of the mouse turns the camera, the right button moves it, the wheel brings it closer.
 
@@ -115,20 +118,26 @@ class Viewer(_View):
         speed: None (the default): the steps do not wait. A number: the steps wait so that the simulation goes
             this many times as fast as the clock of the wall (1.0: real time, 0.5: half speed). Only the pace
             changes, not the run.
+        grid: The tiles across and down. (1, 1), the default, shows one object; another grid is for the copies of
+            an `rl.VectorEnv`.
 
     Raises:
+        ValueError: A grid without a tile.
         RobotikError: No screen, no OpenGL 4.5, or the view part of RobotIK is not built.
     """
 
     def __init__(self, title: str = "RobotIK", width: int = 1280, height: int = 720, *, cameras: bool = False,
-                 speed: float | None = None):
+                 speed: float | None = None, grid: tuple[int, int] = (1, 1)):
         if speed is not None and not speed > 0.0:
             raise ValueError("speed must be positive, or None for no wait")
-        handle = _native.viewer_library().rkv_window_open(title.encode(), int(width), int(height), int(cameras))
-        super().__init__(handle, "Viewer")
+        columns, rows = _grid(grid)
+        handle = _native.viewer_library().rkv_window_open(title.encode(), int(width), int(height), int(cameras),
+                                                          columns, rows)
+        super().__init__(handle, "Viewer", (columns, rows))
         #: How many times as fast as the wall clock the simulation goes; None: as fast as it can.
         self.speed = speed
         self._start: tuple[float, float] | None = None
+        self._last_now = 0.0
 
     @property
     def is_open(self) -> bool:
@@ -147,11 +156,12 @@ class Viewer(_View):
 
     def _follow(self, now: float) -> None:
         if self.speed is not None:
-            # Wait until the wall clock catches up with the simulation. A clock that went back (a reset, a new
-            # object) starts the count again.
+            # Wait until the wall clock catches up with the simulation. A clock that went back since the last
+            # step (a reset, a new object) starts the count again.
             wall = time.monotonic()
-            if self._start is None or now < self._start[0]:
+            if self._start is None or now < self._last_now:
                 self._start = (now, wall)
+            self._last_now = now
             ahead = self._start[1] + (now - self._start[0]) / self.speed - wall
             if ahead > 0.0:
                 time.sleep(ahead)
@@ -177,25 +187,48 @@ class Offscreen(_View):
 
     Args:
         cameras: As for `Viewer`.
+        grid: As for `Viewer`: a picture of an `rl.VectorEnv` then holds its first copies side by side.
 
     Raises:
+        ValueError: A grid without a tile.
         RobotikError: No GPU or no EGL on this computer, or the view part of RobotIK is not built.
     """
 
-    def __init__(self, *, cameras: bool = False):
-        super().__init__(_native.viewer_library().rkv_offscreen_open(int(cameras)), "Offscreen")
+    def __init__(self, *, cameras: bool = False, grid: tuple[int, int] = (1, 1)):
+        columns, rows = _grid(grid)
+        handle = _native.viewer_library().rkv_offscreen_open(int(cameras), columns, rows)
+        super().__init__(handle, "Offscreen", (columns, rows))
 
     def __repr__(self) -> str:
         return f"Offscreen(closed={self._pointer is None})"
 
 
-def maker_of(view: _View | None) -> Any:
-    """The rk_view_maker pointer to give to an rk_*_open call (None for no view), and the struct to keep alive."""
+def _grid(grid: tuple[int, int]) -> tuple[int, int]:
+    """The columns and rows of a grid, or ValueError when it has no tile."""
+    columns, rows = (int(value) for value in grid)
+    if columns <= 0 or rows <= 0:
+        raise ValueError(f"grid {tuple(grid)}: at least one column and one row")
+    return columns, rows
+
+
+def maker_of(view: _View | None, *, tiles: bool = False) -> Any:
+    """The rk_view_maker pointer to give to an rk_*_open call (None for no view), and the struct to keep alive.
+
+    Args:
+        tiles: The object opened shows several copies (a VectorEnv); else a grid of more than one tile is refused.
+    """
     if view is None:
         return None, None
     if not isinstance(view, _View):
         raise TypeError(f"view must be an rk.Viewer or an rk.Offscreen, not {type(view).__name__}")
+    if not tiles and view.grid != (1, 1):
+        raise ValueError(f"a grid {view.grid} shows the copies of an rl.VectorEnv: give this object a view of one tile")
     return view._maker()
+
+
+def count_tiles(view: _View | None) -> int:
+    """How many copies a view shows: 0 without a view."""
+    return 0 if view is None else view.grid[0] * view.grid[1]
 
 
 def abandon(view: _View | None) -> None:

@@ -9,6 +9,7 @@
 - `rl.Environment(render_mode="human" | "rgb_array", render_size=(w, h))` and `render()`, as Gymnasium asks.
 - `Mission.time` reads the clock of the simulation.
 - `rk.run` plays the scenario in the Python process when the native part is built (`rk_run` of RobotIK, the loop of robotik-run): no subprocess, no temporary file. `executable=` still plays it with robotik-run. `rk.run(view=...)` shows the run in 3D. An `Experiment` of a scenario with seeds and inputs runs its runs in the process too; an experiment file stays a robotik-run subprocess.
+- `grid=(columns, rows)` on `Viewer` and `Offscreen`: a `VectorEnv` shows its first copies side by side, one per tile, and `picture()` gives the whole grid. Other objects refuse a grid of more than one tile. `examples/05_rl_random_search.py --gui` shows 16 copies while they learn.
 - Guide: Watch a robot in 3D.
 
 ### Removed
