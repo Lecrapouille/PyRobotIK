@@ -53,6 +53,29 @@ def test_a_robot_gives_pictures_of_itself(offscreen):
     assert drawn(picture) > 320 * 240 // 20
 
 
+def test_the_path_of_the_tool_and_the_marks_are_drawn(offscreen):
+    offscreen.set_trail("tool0")
+    with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=offscreen) as robot:
+        # The arm stands straight up: the shoulder leans it, the tool draws an arc.
+        robot.joints.targets = [0, 0.8, 0, 0, 0, 0]
+        robot.run(1.5)
+        with_path = robot.picture(320, 240)
+        offscreen.set_trail(None)
+        without = robot.picture(320, 240)
+        assert (with_path != without).any()
+        offscreen.mark(rk.Pose((0.4, 0.0, 0.3)))
+        assert (robot.picture(320, 240) != without).any()
+        offscreen.clear_marks()
+        assert (robot.picture(320, 240) == without).all()
+
+
+def test_a_wrong_path_or_mark_is_refused(offscreen):
+    with pytest.raises(ValueError):
+        offscreen.set_trail("tool0", 1)
+    with pytest.raises(ValueError):
+        offscreen.mark((0.4, 0.0))
+
+
 def test_a_view_does_not_change_the_run(offscreen, plugins):
     scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place.scenario.yaml"
     with rk.Mission.load(scenario) as headless:

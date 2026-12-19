@@ -26,6 +26,26 @@ The mission draws the window by itself after its steps, in `run` and `achieve` t
 
 Step the object in the thread that opened the window. Close the object before the window: the `with` blocks above do it in the right order. When the user closes the window, the simulation goes on without it, and `viewer.is_open` becomes False.
 
+## ✏ Draw the path of the tool
+
+`trail="tool0"` draws the path that the frame `tool0` of each robot follows, as a line of one colour per robot. `mark` draws three small axes (X red, Y green, Z blue) at a point, for example the target of `ik`, until `clear_marks`:
+
+```python
+with rk.Viewer("A 6-axis arm", speed=1.0, trail="tool0") as viewer:
+    with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=viewer) as robot:
+        robot.joints.targets = [0, 0.5, 0, 1, 0, 0]
+        robot.run(2)
+        viewer.mark((0.4, 0, 0.5))                       # where the tool must go
+        robot.joints.targets = robot.ik("tool0", position=(0.4, 0, 0.5))
+        robot.run(2)
+```
+
+![The 6-axis arm with a cyan line from the top of its first pose to the point it reached, where three small axes mark the target.](images/trail.png)
+
+The path keeps its last 2000 points (`trail_points`). The view adds a point when the frame moved by 1 mm or more, so a robot at rest keeps its history. The path starts again when the object is reset. `viewer.set_trail(None)` removes it, and `set_trail("tool0")` draws it again. The position of a mark is in the world of the simulation; for a robot bolted at the origin it is also the frame of its base, the frame of `ik`. The cameras of the robots never see the path nor the marks.
+
+`examples/01_drive_robot.py --gui` draws the path of the tool and the target of `ik` this way.
+
 ## 🧩 Watch the copies learn
 
 A `VectorEnv` of 128 copies is hard to follow through one of them. Give the view a grid: it shows the first copies side by side, one per tile, in reading order (copy 0 at the top left).

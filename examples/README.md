@@ -27,7 +27,7 @@ Run the commands below from the PyRobotIK folder. The scripts 01 to 05 find Robo
 
 | Script | What it shows | Needs |
 |--------|---------------|-------|
-| [01_drive_robot.py](01_drive_robot.py) | Move the joints of a 6-axis arm, read where its tool is, compute the joint angles for a position. `--gui`: watch the arm | native part |
+| [01_drive_robot.py](01_drive_robot.py) | Move the joints of a 6-axis arm, read where its tool is, compute the joint angles for a position. `--gui`: watch the arm, the path of its tool and its target | native part |
 | [02_plan_mission.py](02_plan_mission.py) | Give a goal to the planner ("put the red cube in the box"), then check it. `--gui`: watch the arm pick the cube | native part |
 | [03_play_scenarios.py](03_play_scenarios.py) | Play a scenario once, then 60 times (inputs × seeds), and save the report | `robotik-run` |
 | [04_test_scenarios.py](04_test_scenarios.py) | The same scenarios as pytest tests | `robotik-run`, pytest |
@@ -41,7 +41,7 @@ Run the commands below from the PyRobotIK folder. The scripts 01 to 05 find Robo
 
 ```bash
 python3 examples/01_drive_robot.py
-python3 examples/01_drive_robot.py --gui                  # the same, with a window of RobotIK
+python3 examples/01_drive_robot.py --gui                  # the same, with a window of RobotIK and the path of the tool
 python3 examples/02_plan_mission.py --gui
 python3 examples/03_play_scenarios.py                     # writes check_in.report.json in the current folder
 python3 -m pytest examples/04_test_scenarios.py

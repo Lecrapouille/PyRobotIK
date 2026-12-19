@@ -16,21 +16,28 @@ that links OpenGL); Python only says when.
 from __future__ import annotations
 
 import time
-from ctypes import byref, c_uint8, c_void_p
-from typing import Any
+from collections.abc import Sequence
+from ctypes import byref, c_double, c_uint8, c_void_p
+from typing import TYPE_CHECKING, Any
 
 from . import _native
 from ._host import RobotikError
+
+if TYPE_CHECKING:
+    from .external import Pose
 
 #: The most pictures per second a window draws by itself: the simulation runs as fast as before, the window shows
 #: where it is.
 FRAMES_PER_SECOND = 60.0
 
+#: The most points a path keeps by default (`trail_points`): about 20 s of a moving tool at 0.01 s a step.
+TRAIL_POINTS = 2000
+
 
 class _View:
     """What `Viewer` and `Offscreen` share: the handle, the maker given to RobotIK, and the object drawn."""
 
-    def __init__(self, handle: int | None, what: str, grid: tuple[int, int]):
+    def __init__(self, handle: int | None, what: str, grid: tuple[int, int], trail: str | None, trail_points: int):
         if not handle:
             raise RobotikError(f"{what}: {_native.viewer_error()}")
         #: The tiles across and down: (1, 1) shows one object.
@@ -38,6 +45,49 @@ class _View:
         self._pointer: c_void_p | None = c_void_p(handle)
         self._owner: object | None = None
         self._last_draw = 0.0
+        if trail is not None or trail_points != TRAIL_POINTS:
+            self.set_trail(trail, trail_points)
+
+    def set_trail(self, frame: str | None, points: int = TRAIL_POINTS) -> None:
+        """Draw the path that a frame of each robot follows, now and for the objects opened later.
+
+        The path is a line of one colour per robot; the cameras of the robots never see it. It starts again when the
+        object is reset. A point is kept when the frame moved by 1 mm or more; the oldest points go first.
+
+        Args:
+            frame: A link of the URDF of the robots, such as "tool0"; None: no path. A robot without it draws none.
+            points: The most points a path keeps, 2 or more.
+
+        Raises:
+            ValueError: Fewer than 2 points.
+        """
+        if int(points) < 2:
+            raise ValueError("a path keeps 2 points or more")
+        name = None if not frame else frame.encode()
+        _native.viewer_library().rkv_trail(self._handle(), name, int(points))
+
+    def mark(self, pose: Pose | Sequence[float]) -> None:
+        """Draw the three axes of a pose (X red, Y green, Z blue) until `clear_marks`: a point you ask a robot to
+        reach. The cameras of the robots never see it.
+
+        Args:
+            pose: A `Pose`, or a position (x, y, z) in metres, in the world of the simulation (z up). For a robot
+                bolted at the origin, the world is its base: give the target of `ik` as it is.
+
+        Raises:
+            ValueError: A position that does not have 3 values.
+        """
+        position = getattr(pose, "position", pose)
+        orientation = getattr(pose, "orientation", (1.0, 0.0, 0.0, 0.0))
+        values = [float(value) for value in position]
+        if len(values) != 3:
+            raise ValueError(f"a mark needs a position (x, y, z), not {tuple(position)}")
+        values += [float(value) for value in orientation]
+        _native.viewer_library().rkv_mark(self._handle(), (c_double * 7)(*values))
+
+    def clear_marks(self) -> None:
+        """Remove the axes drawn by `mark`."""
+        _native.viewer_library().rkv_clear_marks(self._handle())
 
     def _handle(self) -> c_void_p:
         if self._pointer is None:
@@ -120,20 +170,26 @@ class Viewer(_View):
             changes, not the run.
         grid: The tiles across and down. (1, 1), the default, shows one object; another grid is for the copies of
             an `rl.VectorEnv`.
+        trail: A frame of the robots whose path the window draws, such as "tool0" (see `set_trail`); None (the
+            default): no path.
+        trail_points: The most points a path keeps.
 
     Raises:
-        ValueError: A grid without a tile.
+        ValueError: A grid without a tile, or fewer than 2 points of a path.
         RobotikError: No screen, no OpenGL 4.5, or the view part of RobotIK is not built.
     """
 
     def __init__(self, title: str = "RobotIK", width: int = 1280, height: int = 720, *, cameras: bool = False,
-                 speed: float | None = None, grid: tuple[int, int] = (1, 1)):
+                 speed: float | None = None, grid: tuple[int, int] = (1, 1), trail: str | None = None,
+                 trail_points: int = TRAIL_POINTS):
         if speed is not None and not speed > 0.0:
             raise ValueError("speed must be positive, or None for no wait")
+        if int(trail_points) < 2:
+            raise ValueError("a path keeps 2 points or more")
         columns, rows = _grid(grid)
         handle = _native.viewer_library().rkv_window_open(title.encode(), int(width), int(height), int(cameras),
                                                           columns, rows)
-        super().__init__(handle, "Viewer", (columns, rows))
+        super().__init__(handle, "Viewer", (columns, rows), trail, trail_points)
         #: How many times as fast as the wall clock the simulation goes; None: as fast as it can.
         self.speed = speed
         self._start: tuple[float, float] | None = None
@@ -188,16 +244,21 @@ class Offscreen(_View):
     Args:
         cameras: As for `Viewer`.
         grid: As for `Viewer`: a picture of an `rl.VectorEnv` then holds its first copies side by side.
+        trail: As for `Viewer`.
+        trail_points: As for `Viewer`.
 
     Raises:
-        ValueError: A grid without a tile.
+        ValueError: A grid without a tile, or fewer than 2 points of a path.
         RobotikError: No GPU or no EGL on this computer, or the view part of RobotIK is not built.
     """
 
-    def __init__(self, *, cameras: bool = False, grid: tuple[int, int] = (1, 1)):
+    def __init__(self, *, cameras: bool = False, grid: tuple[int, int] = (1, 1), trail: str | None = None,
+                 trail_points: int = TRAIL_POINTS):
+        if int(trail_points) < 2:
+            raise ValueError("a path keeps 2 points or more")
         columns, rows = _grid(grid)
         handle = _native.viewer_library().rkv_offscreen_open(int(cameras), columns, rows)
-        super().__init__(handle, "Offscreen", (columns, rows))
+        super().__init__(handle, "Offscreen", (columns, rows), trail, trail_points)
 
     def __repr__(self) -> str:
         return f"Offscreen(closed={self._pointer is None})"

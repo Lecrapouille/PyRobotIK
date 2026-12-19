@@ -79,6 +79,8 @@ classDiagram
     class Viewer {
         +is_open
         +draw(now)
+        +set_trail(frame, points)
+        +mark(pose)
     }
     class Offscreen
     Robot --> Viewer : view=
@@ -279,9 +281,11 @@ A scenario played in your process, one step at a time: its world, its robot, its
 
 ## 🪟 Viewer and Offscreen
 
-`rk.Viewer(title="RobotIK", width=1280, height=720, *, cameras=False, speed=None, grid=(1, 1))` and `rk.Offscreen(*, cameras=False, grid=(1, 1))`
+`rk.Viewer(title="RobotIK", width=1280, height=720, *, cameras=False, speed=None, grid=(1, 1), trail=None, trail_points=2000)` and `rk.Offscreen(*, cameras=False, grid=(1, 1), trail=None, trail_points=2000)`
 
 The 3D view of RobotIK, the scene of robotik-sim without its panels. Give one as `view=` when you open a `Robot`, a `Mission` or a `VectorEnv`: the robots load their 3D models into it, so it cannot be added later. Open it first, and step the object in the thread that opened it. Close the object before its view; a `with` block closes it.
+
+The cameras of the robots never see the path nor the marks: they help you, not the robot.
 
 A `Viewer` is a window. The object draws it by itself after its steps, at most 60 times a second. The left button of the mouse turns the camera, the right button moves it, the wheel brings it closer. When the user closes the window, the simulation goes on without it. An `Offscreen` has no window: it needs only a GPU and EGL (Linux), for a server or a test, and the object gives pictures (`picture`).
 
@@ -289,6 +293,10 @@ A `Viewer` is a window. The object draws it by itself after its steps, at most 6
 |------|---------|
 | `cameras` | True gives their pictures to the cameras of the robots, as robotik-sim does. False only watches: the robots see what they see without a view, so the run is the same with and without it |
 | `grid` | The tiles across and down. (1, 1) shows one object; a larger grid shows the first copies of a `VectorEnv` side by side, and the other objects refuse it (`ValueError`) |
+| `trail`, `trail_points` | A link of the URDF of the robots (`"tool0"`) whose path the view draws, a line of one colour per robot; None: no path. A path keeps at most `trail_points` points (2 or more, else `ValueError`): a point when the frame moved by 1 mm, the oldest go first. It starts again when the object is reset |
+| `set_trail(frame, points=2000)` | Change the path drawn, now and for the objects opened later; `frame=None` removes it |
+| `mark(pose)` | Draw the three axes of a `Pose`, or of a position (x, y, z), in the world of the simulation (z up) until `clear_marks()`: a point you ask a robot to reach. `ValueError` for a position without 3 values |
+| `clear_marks()` | Remove the axes of `mark` |
 | `speed` | `Viewer` only. None: the steps do not wait, and a short scenario passes in a blink. A number: the steps wait so that the simulation goes this many times as fast as the clock (1.0: real time). Only the pace changes, not the run |
 | `is_open` | `Viewer` only: False once the user closed the window |
 | `draw(now)` | `Viewer` only: draw now, whatever the time since the last picture; `now` is the clock of the object (s) |

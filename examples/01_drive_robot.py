@@ -7,7 +7,8 @@
 """Drive a simulated 6-axis arm: move its joints, read where its tool is, ask which joint values reach a point.
 
 Usage: python3 examples/01_drive_robot.py [--gui]
-(needs the native part: python3 bindings/build.py). --gui shows the arm in a window of RobotIK, in real time.
+(needs the native part: python3 bindings/build.py). --gui shows the arm in a window of RobotIK, in real time,
+with the path of its tool and the point it must reach.
 """
 
 import argparse
@@ -26,7 +27,8 @@ options = parser.parse_args()
 
 # 0. With --gui, a window of RobotIK. It is opened first: the robot loads its 3D models into it. speed=1.0 makes
 #    the steps wait for the clock of the wall, so that you see the arm move; without the window, they do not wait.
-with rk.Viewer("A 6-axis arm", speed=1.0) if options.gui else contextlib.nullcontext() as view:
+#    trail="tool0" draws the path of the tool as a line.
+with rk.Viewer("A 6-axis arm", speed=1.0, trail="tool0") if options.gui else contextlib.nullcontext() as view:
     # 1. Load a robot.
     #    The name is a model of RobotIK: the pack robotik.robots.generic.arm6, its robot robot_6axis (an URDF
     #    file). RobotIK builds the arm and its physics (MuJoCo) inside this Python process. Time does not move yet.
@@ -54,6 +56,8 @@ with rk.Viewer("A 6-axis arm", speed=1.0) if options.gui else contextlib.nullcon
     #    ik() only computes the angles; it does not move the robot. Give them as targets to move it.
     q = robot.ik("tool0", position=(0.4, 0, 0.5))
     print("angles that put the tool at (0.4, 0, 0.5):", [round(v, 3) for v in q])
+    if view is not None:
+        view.mark((0.4, 0, 0.5))  # three small axes where the tool must go
 
     robot.joints.targets = q
     robot.run(2)
