@@ -81,8 +81,8 @@ def find(program: str | os.PathLike, executable: str | os.PathLike | None = None
 
 
 def _built_with(program: str) -> str | None:
-    """The program in the RobotIK build that bindings/build.py linked the native part with, if any."""
-    record = Path(__file__).resolve().parent / "_robotik_c.json"
+    """The program in the RobotIK build that bindings/build.py recorded, if any."""
+    record = Path(__file__).resolve().parent / "_robotik_build.json"
     if not record.exists():
         return None
     import json

@@ -8,7 +8,7 @@ Think of a driving test. The examiner does not drive: they set the route, watch,
 
 [RobotIK](https://github.com/Lecrapouille/Robotik) is a C++ library and a set of programs. It simulates the robot (with the MuJoCo physics engine), runs its mission (skills, behavior trees, a planner), moves the people of the story, and judges the assertions. Its files are YAML: a **world** says what exists, a **scenario** says what happens and what is judged, an **experiment** lists the runs to compare ([Worlds, scenarios and experiments](https://github.com/Lecrapouille/Robotik/blob/master/doc/concepts/02-worlds-scenarios-experiments.md) in RobotIK).
 
-PyRobotIK reaches RobotIK in two ways. Its **native part**, a small C++ library built against RobotIK (`bindings/robotik_c.cpp`), runs RobotIK inside your Python program: `Robot`, `Mission` and `rl`. Its **process part** starts the programs of RobotIK and reads their reports: `run`, `Experiment`, `Simulation`. PyRobotIK adds no robotics of its own: the physics, the kinematics, the planner and the judge are those of RobotIK. A scenario played from Python, from the command line (`robotik-run`) or in the 3D window (`robotik-sim`) is the same run.
+PyRobotIK reaches RobotIK in two ways. Its **native part**, the C interface of RobotIK (`librobotik-c.so`, `src/capi/robotik_c.h` in RobotIK), runs RobotIK inside your Python program: `Robot`, `Mission` and `rl`. Its **process part** starts the programs of RobotIK and reads their reports: `run`, `Experiment`, `Simulation`. PyRobotIK adds no robotics of its own: the physics, the kinematics, the planner and the judge are those of RobotIK. A scenario played from Python, from the command line (`robotik-run`) or in the 3D window (`robotik-sim`) is the same run.
 
 ```mermaid
 flowchart LR
@@ -56,9 +56,9 @@ Import everything from `pyrobotik`, and the session from `pyrobotik.external`. T
 
 ## 🤔 Why a C library and ctypes
 
-The native part is a C interface over the C++ of RobotIK (`bindings/robotik_c.cpp`), loaded with `ctypes`, which comes with Python. It needs no Python headers and no binding generator: only `g++` and a build of RobotIK. The arrays of `rl.VectorEnv` are numpy views on the memory of RobotIK, with no copy.
+The native part is the C interface of RobotIK (`librobotik-c.so`, built by RobotIK), loaded with `ctypes`, which comes with Python. It needs no Python headers, no binding generator and no compiler on the Python side: only a build of RobotIK. Rust, Julia or C# can call the same library. The arrays of `rl.VectorEnv` are numpy views on the memory of RobotIK, with no copy.
 
-The cost: the library is linked with one build of RobotIK. After each build of RobotIK, build it again (`python3 bindings/build.py`); PyRobotIK checks the dates and refuses an old library instead of crashing. And an error in the C++ stops your Python program: test a new scenario with `rk.run` first.
+The cost: PyRobotIK and RobotIK must agree on the version of the C interface; PyRobotIK checks it when it loads the library and refuses another version instead of crashing. And an error in the C++ stops your Python program: test a new scenario with `rk.run` first.
 
 ## 🚧 Not there yet
 

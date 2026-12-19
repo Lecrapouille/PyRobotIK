@@ -16,15 +16,15 @@ cd PyRobotik
 pip install -e .
 ```
 
-Build the native part of PyRobotIK: a small library that runs RobotIK inside your Python program. The script finds RobotIK next to PyRobotIK (`../Robotik`); give `--robotik <folder>` if it is elsewhere. It needs `g++` and takes a few seconds.
+Build the C interface of RobotIK: a small library of RobotIK that runs it inside your Python program. The script finds RobotIK next to PyRobotIK (`../Robotik`), runs `make robotik-c` there, and records the build; give `--robotik <folder>` if RobotIK is elsewhere.
 
 ```bash
 python3 bindings/build.py
 ```
 
 ```text
-building pyrobotik/_robotik_c.so against /home/me/Robotik/build/linux-gcc-debug
-ok
+make robotik-c in /home/me/Robotik
+PyRobotIK uses /home/me/Robotik/build/linux-gcc-debug/lib/librobotik-c.so
 ```
 
 Last, tell PyRobotIK where the programs of RobotIK are, for the tutorials that play scenarios. Replace `~/Robotik` with the folder of RobotIK on your computer:

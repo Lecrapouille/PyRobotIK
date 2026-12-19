@@ -3,19 +3,19 @@
 #
 # This file is part of PyRobotIK. See LICENSING.md for details.
 
-"""Tests of the native part (Robot, Mission, rl), skipped when bindings/build.py was not run."""
+"""Tests of the parts that call the C interface of RobotIK (Robot, Mission, rl), skipped when librobotik-c.so is not
+found (bindings/build.py)."""
 
-import os
-from pathlib import Path
 
 import pytest
 
 import pyrobotik as rk
+from pyrobotik import _native
 
 ARM = "robotik.robots.generic.arm6.robot_6axis"
 
-pytestmark = pytest.mark.skipif(not (Path(rk.__file__).parent / "_robotik_c.so").exists(),
-                                reason="the native part is not built (bindings/build.py)")
+pytestmark = pytest.mark.skipif(not _native.available(),
+                                reason="the C interface of RobotIK is not found (bindings/build.py)")
 
 
 @pytest.fixture
@@ -65,19 +65,18 @@ def test_a_missing_model_is_an_error():
         rk.Robot("robotik.robots.none.model")
 
 
-def test_a_library_older_than_robotik_is_refused(tmp_path, monkeypatch):
+def test_the_c_interface_has_the_version_of_this_module():
     from pyrobotik import _native
-    library = tmp_path / "_robotik_c.so"
-    library.write_bytes(b"")
-    (tmp_path / "lib").mkdir()
-    newer = tmp_path / "lib" / "librobotik-core.so"
-    newer.write_bytes(b"")
-    os.utime(library, (1, 1))
-    monkeypatch.setattr(_native, "LIBRARY", library)
-    with pytest.raises(rk.RobotikError, match="bindings/build.py"):
-        _native._check_fresh(tmp_path)
-    os.utime(newer, (0, 0))
-    _native._check_fresh(tmp_path)
+    assert _native.library().rk_api_version() == _native.API_VERSION
+
+
+def test_a_bad_period_is_an_error_and_moves_nothing():
+    with rk.Robot("robotik.robots.generic.arm6.robot_6axis") as arm:
+        with pytest.raises(rk.RobotikError, match="not positive"):
+            arm.step(0.0)
+        assert arm.time == 0.0
+        arm.step(0.01)
+        assert arm.time == pytest.approx(0.01)
 
 
 def test_a_mission_reaches_a_goal_with_its_planner(plugins):

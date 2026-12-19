@@ -8,14 +8,13 @@ scenario of the RobotIK tests played by a pretend simulator, and the examples of
 
 import doctest
 import importlib
-import os
-from pathlib import Path
 
 import pytest
 
 import pyrobotik as rk
 import pyrobotik
 import pyrobotik.external
+from pyrobotik import _native
 Desk = importlib.import_module("06_desk_bridge").Desk
 
 
@@ -101,7 +100,7 @@ def test_the_session_script_still_passes(robotik_bin, desk):
                                str(desk / "experiments/desk_external.experiment.yaml"))
 
 
-NATIVE = (Path(pyrobotik.__file__).parent / "_robotik_c.so").exists()
+NATIVE = _native.available()
 
 
 @pytest.mark.parametrize("module", [pyrobotik, pyrobotik.external, "pyrobotik.rl"],

@@ -5,11 +5,12 @@
 # for users who cannot use the GPL, under a commercial license.
 # See LICENSING.md for details.
 
-"""Load the native part of PyRobotIK (`_robotik_c.so`, built by bindings/build.py) with ctypes. Private: use
+"""Load the C interface of RobotIK (`librobotik-c.so`, built by RobotIK: `make robotik-c`) with ctypes. Private: use
 `pyrobotik.Robot`, `pyrobotik.Mission` and `pyrobotik.rl`.
 
-The library is loaded at the first use, not at `import pyrobotik`: the parts that play scenarios with robotik-run
-work without it.
+The library is found in the RobotIK build that bindings/build.py recorded (else in the parent of ROBOTIK_BIN), and
+loaded at the first use, not at `import pyrobotik`: the parts that play scenarios with robotik-run work without it.
+Its functions and their results are those of robotik_c.h in RobotIK.
 """
 
 from __future__ import annotations
@@ -24,27 +25,32 @@ from typing import Any
 from ._host import BIN_VARIABLE, RobotikError
 
 HERE = Path(__file__).resolve().parent
-LIBRARY = HERE / "_robotik_c.so"
-#: Written by bindings/build.py: the build of RobotIK the library was linked with.
-BUILD_FILE = HERE / "_robotik_c.json"
+#: Written by bindings/build.py: the build of RobotIK whose C interface PyRobotIK loads.
+BUILD_FILE = HERE / "_robotik_build.json"
 DATA_VARIABLE = "ROBOTIK_DATA"
+#: The version of robotik_c.h this module was written for (RK_API_VERSION).
+API_VERSION = 1
+#: rk_status of robotik_c.h.
+ERROR, OK, UNHEALTHY = -1, 0, 1
 
 _library: ctypes.CDLL | None = None
 _build: Path | None = None
 
 _DOUBLES = POINTER(c_double)
 _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
+    "rk_api_version": (c_int, []),
     "rk_last_error": (c_char_p, []),
     "rk_robot_open": (c_void_p, [c_char_p, c_int, c_int, c_int]),
     "rk_robot_close": (None, [c_void_p]),
     "rk_robot_step": (c_int, [c_void_p, c_double, c_int]),
+    "rk_robot_health": (c_int, [c_void_p, POINTER(c_char_p)]),
     "rk_robot_time": (c_double, [c_void_p]),
     "rk_robot_name": (c_char_p, [c_void_p]),
     "rk_robot_tool": (c_char_p, [c_void_p]),
     "rk_joint_count": (c_int, [c_void_p, c_int]),
     "rk_joint_name": (c_char_p, [c_void_p, c_int, c_int]),
-    "rk_joint_info": (None, [c_void_p, c_int, c_int, _DOUBLES]),
-    "rk_joint_state": (None, [c_void_p, c_int, _DOUBLES]),
+    "rk_joint_info": (c_int, [c_void_p, c_int, c_int, _DOUBLES]),
+    "rk_joint_state": (c_int, [c_void_p, c_int, _DOUBLES]),
     "rk_joint_command": (c_int, [c_void_p, c_int, c_int, c_int, c_double]),
     "rk_joint_reached": (c_int, [c_void_p, c_int, c_int, c_double]),
     "rk_frame_pose": (c_int, [c_void_p, c_int, c_char_p, _DOUBLES, c_int, _DOUBLES]),
@@ -60,71 +66,77 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_pool_open": (c_void_p, [c_char_p, c_char_p, c_char_p, c_int, c_int, c_ulonglong, c_char_p, c_char_p,
                                 _DOUBLES, c_double, c_double, c_double, c_double, c_int]),
     "rk_pool_close": (None, [c_void_p]),
-    "rk_pool_sizes": (None, [c_void_p, POINTER(c_longlong)]),
-    "rk_pool_buffers": (None, [c_void_p, POINTER(POINTER(ctypes.c_float)), POINTER(POINTER(ctypes.c_float)),
+    "rk_pool_sizes": (c_int, [c_void_p, POINTER(c_longlong)]),
+    "rk_pool_buffers": (c_int, [c_void_p, POINTER(POINTER(ctypes.c_float)), POINTER(POINTER(ctypes.c_float)),
                                POINTER(POINTER(ctypes.c_float)), POINTER(POINTER(c_uint8)),
                                POINTER(POINTER(c_uint8))]),
     "rk_pool_reset": (c_int, [c_void_p]),
     "rk_pool_step": (c_int, [c_void_p]),
     "rk_pool_joint_names": (c_char_p, [c_void_p]),
-    "rk_pool_joint_limits": (None, [c_void_p, _DOUBLES, _DOUBLES]),
+    "rk_pool_joint_limits": (c_int, [c_void_p, _DOUBLES, _DOUBLES]),
 }
 
 
 def build_folder() -> Path | None:
-    """The folder of the RobotIK build: the one the library was linked with, else the parent of ROBOTIK_BIN."""
+    """The folder of the RobotIK build: the one bindings/build.py recorded, else the parent of ROBOTIK_BIN."""
     if BUILD_FILE.exists():
         return Path(json.loads(BUILD_FILE.read_text())["build"])
     folder = os.environ.get(BIN_VARIABLE)
     return Path(folder).resolve().parent if folder else None
 
 
+def library_path() -> Path | None:
+    """Where librobotik-c.so is, or None when no RobotIK build is known."""
+    build = build_folder()
+    return None if build is None else build / "lib" / "librobotik-c.so"
+
+
+def available() -> bool:
+    """Whether the C interface of RobotIK is built: Robot, Mission and rl need it."""
+    path = library_path()
+    return path is not None and path.exists()
+
+
 def library() -> ctypes.CDLL:
-    """The native library, loaded once.
+    """The C interface of RobotIK, loaded once.
 
     Raises:
-        RobotikError: The library is not built, or the libraries of RobotIK it needs are not found.
+        RobotikError: The library is not built, does not load, or has another version of robotik_c.h.
     """
     global _library, _build
     if _library is not None:
         return _library
-    if not LIBRARY.exists():
+    path = library_path()
+    if path is None or not path.exists():
         raise RobotikError(
-            "the native part of PyRobotIK is not built: build RobotIK, then run `python3 bindings/build.py` in the "
-            "PyRobotIK folder (Robot, Mission and rl need it; run() and Experiment do not)"
+            "the C interface of RobotIK (librobotik-c.so) is not found: build RobotIK, then run "
+            "`python3 bindings/build.py` in the PyRobotIK folder (Robot, Mission and rl need it; run() and "
+            "Experiment do not)"
         )
     _build = build_folder()
-    _check_fresh(_build)
     if _build is not None and DATA_VARIABLE not in os.environ:
         # The models (packs) are found next to the program in RobotIK; the program is Python here.
         packs = _build / "share" / "robotik" / "packs"
         if packs.is_dir():
             os.environ[DATA_VARIABLE] = str(packs)
     try:
-        loaded = ctypes.CDLL(str(LIBRARY))
+        loaded = ctypes.CDLL(str(path))
     except OSError as error:
-        raise RobotikError(f"{LIBRARY.name} does not load ({error}): build it again with bindings/build.py") from error
+        raise RobotikError(f"{path} does not load ({error}): build RobotIK again (make robotik-c)") from error
+    loaded.rk_api_version.restype = c_int
+    loaded.rk_api_version.argtypes = []
+    version = loaded.rk_api_version()
+    if version != API_VERSION:
+        raise RobotikError(
+            f"{path} has version {version} of the C interface, this PyRobotIK needs version {API_VERSION}: use the "
+            "RobotIK and PyRobotIK of the same release"
+        )
     for name, (result, arguments) in _SIGNATURES.items():
         function = getattr(loaded, name)
         function.restype = result
         function.argtypes = arguments
     _library = loaded
     return loaded
-
-
-def _check_fresh(build: Path | None) -> None:
-    """Refuse a library older than the libraries of RobotIK: the C++ classes may have changed since, and the first
-    call would crash Python instead of raising an error."""
-    if build is None:
-        return
-    built = LIBRARY.stat().st_mtime
-    for name in ("rt", "core", "simulation"):
-        linked = build / "lib" / f"librobotik-{name}.so"
-        if linked.exists() and linked.resolve().stat().st_mtime > built:
-            raise RobotikError(
-                f"RobotIK was built again after the native part of PyRobotIK ({linked.name} is newer than "
-                f"{LIBRARY.name}): run `python3 bindings/build.py` in the PyRobotIK folder"
-            )
 
 
 def plugins_folder() -> bytes:

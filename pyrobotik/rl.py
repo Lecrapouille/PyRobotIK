@@ -132,7 +132,7 @@ class VectorEnv:
         #: The conditions added to the observation, in order.
         self.observe = list(observe)
         sizes = (c_longlong * 3)()
-        library.rk_pool_sizes(self._pointer, sizes)
+        _native.check(library.rk_pool_sizes(self._pointer, sizes), "VectorEnv")
         #: How many copies of the scenario.
         self.num_envs = int(sizes[0])
         #: The size of one observation.
@@ -143,14 +143,15 @@ class VectorEnv:
         #: The joints the actions command, in order.
         self.joint_names = [name for name in names.splitlines() if name]
         lower, upper = (c_double * self.action_size)(), (c_double * self.action_size)()
-        library.rk_pool_joint_limits(self._pointer, lower, upper)
+        _native.check(library.rk_pool_joint_limits(self._pointer, lower, upper), "VectorEnv")
         #: The lowest and highest target of each joint (rad or m): the bounds of the actions.
         self.action_low = np.array(lower, dtype=np.float32)
         self.action_high = np.array(upper, dtype=np.float32)
 
         actions, observations = POINTER(c_float)(), POINTER(c_float)()
         rewards_buffer, dones, ends = POINTER(c_float)(), POINTER(c_uint8)(), POINTER(c_uint8)()
-        library.rk_pool_buffers(self._pointer, actions, observations, rewards_buffer, dones, ends)
+        _native.check(library.rk_pool_buffers(self._pointer, actions, observations, rewards_buffer, dones, ends),
+                      "VectorEnv")
         n = self.num_envs
         self._actions = np.ctypeslib.as_array(actions, shape=(n, self.action_size))
         self._observations = np.ctypeslib.as_array(observations, shape=(n, self.observation_size))

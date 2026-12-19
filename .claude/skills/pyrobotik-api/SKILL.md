@@ -1,6 +1,6 @@
 ---
 name: pyrobotik-api
-description: Design, change or extend the public Python API of PyRobotIK (pyrobotik/: run, Result, Report, Experiment, Simulation, Backend, external.Session, Robot, Mission, rl.VectorEnv; bindings/robotik_c.cpp), add a test, or plan the next level of ROADMAP.md (sensors, Cell, skills in Python). Use for any change under pyrobotik/ or tests/, and before removing or renaming anything public.
+description: Design, change or extend the public Python API of PyRobotIK (pyrobotik/: run, Result, Report, Experiment, Simulation, Backend, external.Session, Robot, Mission, rl.VectorEnv; the C API is RobotIK src/capi/robotik_c.h), add a test, or plan the next level of ROADMAP.md (sensors, Cell, skills in Python). Use for any change under pyrobotik/ or tests/, and before removing or renaming anything public.
 ---
 
 # PyRobotIK API
@@ -26,18 +26,23 @@ it exists.
 | facade | `pyrobotik` (`run`, `Experiment`, `Simulation`, `Backend`, `Snapshot`, `Result`, `Report`, `Check`, `Robot`, `Mission`, `rl`) | everyone | the levels below |
 | process | `_host.py` (find `robotik-run`, call it with `--report`) | private | `robotik-run` command line + JSON report |
 | protocol | `pyrobotik.external` (`Session`, `Pose`, `Sentence`, `Run`, `Answer`, `Actor`) | bridge authors needing each step | `robotik-run --external` (JSON-RPC 2.0, RobotIK doc/reference/external-simulator.md) |
-| native | `_robot.py`, `_mission.py`, `rl.py` over `_native.py` (ctypes) | private loader; users import the facade | `_robotik_c.so`: `bindings/robotik_c.cpp`, a C API (`rk_*`) over librobotik-rt/core/simulation |
+| native | `_robot.py`, `_mission.py`, `rl.py` over `_native.py` (ctypes) | private loader; users import the facade | `librobotik-c.so` of RobotIK: `src/capi/robotik_c.h`, a C API (`rk_*`) over librobotik-rt/core/simulation |
 
 Native part rules:
-- C API only (`extern "C"`, `rk_` prefix, handles as `void*`), every
-  function wrapped in `guarded(...)`: a C++ exception becomes a status
-  and `rk_last_error()`, never a crash. ctypes, not nanobind: no Python
+- The C API lives in RobotIK (`src/capi/`): a new `rk_*` function is
+  added there first (`extern "C"`, opaque handles, body wrapped in
+  `guarded(...)`: a C++ exception becomes `RK_ERROR` and
+  `rk_last_error()`, never a crash), with a test in RobotIK
+  `tests/CApi/`. A change of arguments or meaning raises
+  `RK_API_VERSION` and `_native.API_VERSION`. ctypes, not nanobind: no Python
   headers on the target machines.
 - Signatures in `_native._SIGNATURES`; check every status with
   `_native.check`. A wrong signature crashes Python: test each new call.
-- `bindings/build.py` reads the flags of `src/host/Headless.cpp` in
-  `../Robotik/compile_commands.json`; rebuild after each RobotIK build
-  (`_native._check_fresh` refuses an older library).
+- `bindings/build.py` runs `make robotik-c` in RobotIK and records the
+  build; `_native.library()` refuses a library of another
+  `RK_API_VERSION`.
+- `rk_robot_step` returns `RK_UNHEALTHY` (1) when the backend lost the
+  robot: `Robot.step` raises with `rk_robot_health`'s reason.
 - Errors of the user (unknown frame, condition that does not compile)
   raise; "no answer" (IK out of reach, unknown value now) returns None.
 - `ROBOTIK_DATA` is set to `<build>/share/robotik/packs` (the asset

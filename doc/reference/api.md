@@ -159,7 +159,7 @@ One robot alone, simulated by MuJoCo in your process: no scenario, no other obje
 | `joints` | The `Joints` of the robot |
 | `time` | The simulated time since the start (s) |
 | `tool` | The frame of the tool (`"tool0"`): the default frame of `fk`, `ik` and `pose` |
-| `step(dt=0.01, count=1)` | Advance by `count` steps of `dt` seconds |
+| `step(dt=0.01, count=1)` | Advance by `count` steps of `dt` seconds. Raises `RobotikError` when `dt` is not positive, or when the backend lost the robot (the steps after it are not made) |
 | `run(duration, dt=0.01)` | Advance by `duration` seconds |
 | `fk(frame=None, joints=None)` | Forward kinematics: the `Pose` of `frame` in the frame of the base. `joints` (a list, or a dict by name) computes at other joint values; the robot does not move |
 | `pose(frame=None)` | The `Pose` of `frame` in the world, at the measured joints |

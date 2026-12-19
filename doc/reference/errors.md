@@ -35,8 +35,9 @@ These names run RobotIK in your process, through the native part of PyRobotIK.
 
 | Message | Cause | Fix |
 |---------|-------|-----|
-| `RobotikError: the native part of PyRobotIK is not built: build RobotIK, then run `python3 bindings/build.py` in the PyRobotIK folder (...)` | `bindings/build.py` was never run | Build RobotIK, then run `python3 bindings/build.py` |
-| `RobotikError: RobotIK was built again after the native part of PyRobotIK (librobotik-rt.so is newer than _robotik_c.so): run `python3 bindings/build.py` in the PyRobotIK folder` | RobotIK was built after the native part: its C++ classes may have changed, and a call could crash Python | Run `python3 bindings/build.py` again |
+| `RobotikError: the C interface of RobotIK (librobotik-c.so) is not found: build RobotIK, then run `python3 bindings/build.py` in the PyRobotIK folder (...)` | `bindings/build.py` was never run, and `ROBOTIK_BIN` is not set | Run `python3 bindings/build.py` |
+| `RobotikError: .../librobotik-c.so has version 2 of the C interface, this PyRobotIK needs version 1: ...` | RobotIK and PyRobotIK come from different releases | Use the RobotIK and PyRobotIK of the same release |
+| `RobotikError: step: the backend lost the robot (link lost)` | The driver of the robot lost its link: the motors are in their safe state | Find why in the message; MuJoCo never says it |
 | `RobotikError: Robot('robotik.robots.generic.arm6.nope'): robotik.robots.generic.arm6.nope: Pack 'robotik.robots.generic.arm6' has no model 'nope'` | The model id names no model of the pack | Check the id, or give the path of a URDF file |
 | `RobotikError: fk('hand'): Unknown Pinocchio frame: hand` | The robot has no frame of this name (same for `ik` and `pose`) | Give a frame of its URDF file; `robot.tool` is the tool frame |
 | `KeyError: "no joint 'joint9': the joints are joint1, joint2, joint3, joint4, joint5, joint6"` | A joint name that the robot does not have | Take a name of `robot.joints.names` |

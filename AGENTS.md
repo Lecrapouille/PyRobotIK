@@ -2,8 +2,8 @@
 
 PyRobotIK: the Python door to RobotIK (C++ robotics library, `../Robotik`,
 https://github.com/Lecrapouille/Robotik). Python >= 3.10, no runtime
-dependency (numpy for `rl`). Two parts: a native part (`bindings/`, a C API
-loaded with ctypes) runs RobotIK in the process: `Robot` (joints, fk, ik),
+dependency (numpy for `rl`). Two parts: a native part (librobotik-c.so, the C API
+of RobotIK `src/capi/robotik_c.h`, loaded with ctypes) runs RobotIK in the process: `Robot` (joints, fk, ik),
 `Mission` (a scenario stepped from Python, PDDL goals), `rl.VectorEnv`. A
 process part drives the RobotIK hosts (`robotik-run`, `robotik-sim`): play
 scenarios and experiments, read their reports, connect another simulator
@@ -29,11 +29,11 @@ pyrobotik/_report.py    Check, Result, Report: the JSON report (private module, 
 pyrobotik/_running.py   run(), Experiment (private module, public names)
 pyrobotik/_simulation.py Simulation, Backend, Snapshot (private module, public names)
 pyrobotik/external.py   Session and the protocol types (public module)
-pyrobotik/_native.py    load _robotik_c.so with ctypes (private)
+pyrobotik/_native.py    load librobotik-c.so of the RobotIK build with ctypes (private)
 pyrobotik/_robot.py     Robot, Joints, Joint, RobotView (private module, public names)
 pyrobotik/_mission.py   Mission (private module, public names)
 pyrobotik/rl.py         VectorEnv, Environment (public module, needs numpy)
-bindings/robotik_c.cpp  the C API over RobotIK; bindings/build.py builds it
+bindings/build.py       make robotik-c in RobotIK, record its build (pyrobotik/_robotik_build.json)
 tests/                  pytest; integration tests need a RobotIK build
 examples/               runnable scripts, one per use
 doc/                    Diátaxis: tutorials, guides, concepts, reference
@@ -44,7 +44,7 @@ tools/check_links.py    relative links of the Markdown files
 
 ```bash
 pip install -e .
-python3 bindings/build.py              # the native part; again after each RobotIK build
+python3 bindings/build.py              # build librobotik-c in RobotIK and record the build
 python3 -m pytest                      # ROBOTIK_BIN=<RobotIK build>/bin, else ../Robotik/build/linux-gcc-debug/bin
 python3 tools/check_links.py
 ```

@@ -51,7 +51,7 @@ cd PyRobotik
 pip install -e .
 python3 bindings/build.py
 ```
-The native library lets `Robot`, `Mission` and `rl` run RobotIK inside Python. Each time you compile RobotIK, compile the native library again.
+`bindings/build.py` builds the C interface of RobotIK (`librobotik-c.so`) and records where it is: it lets `Robot`, `Mission` and `rl` run RobotIK inside Python.
 
 PyRobotIK normally finds the RobotIK programs automatically. If you only use `run` and `Experiment`, you can skip the native library. In that case, add the folder with the RobotIK programs to your `PATH` or set `ROBOTIK_BIN` as shown below.
 

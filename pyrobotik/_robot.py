@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 import os
 from collections.abc import Iterator, Mapping, Sequence
-from ctypes import c_double, c_void_p
+from ctypes import byref, c_char_p, c_double, c_void_p
 from dataclasses import dataclass
 
 from . import _native
@@ -231,13 +231,13 @@ class _Body:
     def _state(self) -> tuple[list[float], list[float], list[float], list[float]]:
         n = len(self.joints)
         buffer = (c_double * (4 * n))()
-        _native.library().rk_joint_state(self._handle(), self._kind, buffer)
+        _native.check(_native.library().rk_joint_state(self._handle(), self._kind, buffer), "joints")
         values = list(buffer)
         return values[:n], values[n:2 * n], values[2 * n:3 * n], values[3 * n:]
 
     def _info(self, index: int) -> tuple[bool, JointLimits]:
         buffer = (c_double * 5)()
-        _native.library().rk_joint_info(self._handle(), self._kind, index, buffer)
+        _native.check(_native.library().rk_joint_info(self._handle(), self._kind, index, buffer), f"joint {index}")
         return buffer[0] != 0.0, JointLimits(buffer[1], buffer[2], buffer[3], buffer[4])
 
     def _command(self, index: int, mode: int, value: float, name: str) -> None:
@@ -395,8 +395,18 @@ class Robot(_Body):
         return self._tool
 
     def step(self, dt: float = 0.01, count: int = 1) -> None:
-        """Advance the simulation by `count` steps of `dt` seconds. Write your control loop around it."""
-        _native.check(_native.library().rk_robot_step(self._handle(), dt, count), "step")
+        """Advance the simulation by `count` steps of `dt` seconds. Write your control loop around it.
+
+        Raises:
+            RobotikError: `dt` is not positive; or the backend lost the robot (a motor driver whose link is cut):
+                its motors are then in their safe state, the steps after this one are not made, and the message
+                says why. MuJoCo never loses the robot.
+        """
+        status = _native.check(_native.library().rk_robot_step(self._handle(), dt, count), "step")
+        if status == _native.UNHEALTHY:
+            why = c_char_p()
+            _native.library().rk_robot_health(self._handle(), byref(why))
+            raise RobotikError(f"step: the backend lost the robot ({_native.text(why.value) or 'no reason given'})")
 
     def run(self, duration: float, dt: float = 0.01) -> None:
         """Advance the simulation by `duration` seconds, in steps of `dt`: the joints move toward their targets."""
