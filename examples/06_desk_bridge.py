@@ -16,12 +16,8 @@ Usage: python3 examples/06_desk_bridge.py <desk_external.scenario.yaml or desk_e
 """
 
 import sys
-from pathlib import Path
 
-# Let the script find pyrobotik without `pip install`.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-import pyrobotik as rk  # noqa: E402
+import pyrobotik as rk
 
 STEP = 0.05  # s: 20 steps per second are enough for people who walk
 

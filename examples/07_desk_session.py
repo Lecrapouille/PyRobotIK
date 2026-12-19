@@ -18,12 +18,8 @@ Usage: python3 examples/07_desk_session.py <robotik-run or robotik-sim> <desk_ex
 """
 
 import sys
-from pathlib import Path
 
-# Let the script find pyrobotik without `pip install`.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from pyrobotik.external import Pose, Sentence, Session  # noqa: E402
+from pyrobotik.external import Pose, Sentence, Session
 
 STEP = 0.05  # s: 20 messages per second is enough for people who walk
 END = 20.0  # s

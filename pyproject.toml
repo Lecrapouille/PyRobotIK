@@ -31,4 +31,6 @@ RobotIK = "https://github.com/Lecrapouille/Robotik"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# pyrobotik without `pip install`, and the examples (tests import 06_desk_bridge).
+pythonpath = [".", "examples"]
 addopts = "-p no:cacheprovider"

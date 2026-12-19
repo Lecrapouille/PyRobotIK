@@ -120,7 +120,7 @@ Never mix a breaking change with a feature in one commit.
   the same code. Docstring examples are doctests, run by
   `tests/test_robotik.py` on `pyrobotik` and `pyrobotik.external`, from a
   folder that links `HelloWorld`, `Reception` and `scenarios_only`
-  (`examples/` is on `sys.path`: `importlib.import_module("06_desk_bridge").Desk`; the examples are numbered, so a plain `import` does not work).
+  (`examples/` is on `sys.path` through `pythonpath` of pyproject.toml: `importlib.import_module("06_desk_bridge").Desk`; the examples are numbered, so a plain `import` does not work).
 - A public name defined in a `_` module gets `__module__ = "pyrobotik"`
   in `__init__.py` (messages, `help()`, doctest discovery): add new ones
   to that loop.

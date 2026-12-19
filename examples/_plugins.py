@@ -3,10 +3,13 @@
 #
 # This file is part of PyRobotIK. See LICENSING.md for details.
 
-"""Go to the folder of the plugin packages of RobotIK, where paths like HelloWorld/scenarios/... are found.
+"""Find the folder of the plugin packages of RobotIK (HelloWorld, Reception, PickAndPlace...).
 
-The folder is <build>/lib/robotik/plugins. <build> is the RobotIK build that bindings/build.py linked with, else the
-parent of ROBOTIK_BIN, else ../Robotik/build/linux-gcc-debug.
+The examples join it with the path of a scenario: folder() / "HelloWorld/scenarios/reach.scenario.yaml". The folder
+is <build>/lib/robotik/plugins. <build> is the RobotIK build that bindings/build.py linked with, else the parent of
+ROBOTIK_BIN, else ../Robotik/build/linux-gcc-debug.
+
+`python3 examples/x.py` and pytest put the folder of the script on sys.path: the examples `import _plugins` as is.
 """
 
 import json
@@ -16,8 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def go() -> Path:
-    """Change the working folder to the plugin packages of RobotIK and return it."""
+def folder() -> Path:
+    """The folder of the plugin packages of RobotIK. Stops the script with a message when it is not found."""
     record = ROOT / "pyrobotik" / "_robotik_build.json"
     bin_folder = os.environ.get("ROBOTIK_BIN")
     if record.exists():
@@ -26,8 +29,7 @@ def go() -> Path:
         build = Path(bin_folder).parent
     else:
         build = ROOT.parent / "Robotik" / "build" / "linux-gcc-debug"
-    folder = build / "lib" / "robotik" / "plugins"
-    if not folder.is_dir():
-        raise SystemExit(f"{folder} not found: build RobotIK, then run python3 bindings/build.py")
-    os.chdir(folder)
-    return folder
+    plugins = build / "lib" / "robotik" / "plugins"
+    if not plugins.is_dir():
+        raise SystemExit(f"{plugins} not found: build RobotIK, then run python3 bindings/build.py")
+    return plugins

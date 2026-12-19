@@ -2,7 +2,7 @@
 
 # Examples
 
-One runnable script per task, numbered from the simplest to the most advanced. Read them as short tutorials: the comments explain each step. The scripts 01, 02 and 05 print their results; with `--gui`, they also show the robot in a window of RobotIK, in real time. The window only watches: the results are the same.
+One runnable script per task, numbered from the simplest to the most advanced. Read them as short tutorials: the comments explain each step. The scripts 01, 02, 03 and 05 print their results; with `--gui`, they also show the robot in a window of RobotIK, in real time. The window only watches: the results are the same.
 
 ## Before you start
 
@@ -21,7 +21,7 @@ pip install numpy
 
 The window of `--gui` needs a screen and OpenGL 4.5; `bindings/build.py` builds it (`librobotik-viewer-c`).
 
-Run the commands below from the PyRobotIK folder. The scripts 01 to 05 find RobotIK and its scenarios by themselves, from the build that `bindings/build.py` linked with.
+`pip install -e .` lets the scripts `import pyrobotik` from any folder: they change nothing to `sys.path`. The scripts 01 to 05 find RobotIK and its scenarios by themselves, from the build that `bindings/build.py` linked with. All numbers are in SI units: metres, radians, seconds.
 
 ## The scripts
 
@@ -29,13 +29,13 @@ Run the commands below from the PyRobotIK folder. The scripts 01 to 05 find Robo
 |--------|---------------|-------|
 | [01_drive_robot.py](01_drive_robot.py) | Move the joints of a 6-axis arm, read where its tool is, compute the joint angles for a position. `--gui`: watch the arm, the path of its tool and its target | native part |
 | [02_plan_mission.py](02_plan_mission.py) | Give a goal to the planner ("put the red cube in the box"), then check it. `--gui`: watch the arm pick the cube | native part |
-| [03_play_scenarios.py](03_play_scenarios.py) | Play a scenario once, then 60 times (inputs × seeds), and save the report | `robotik-run` |
-| [04_test_scenarios.py](04_test_scenarios.py) | The same scenarios as pytest tests | `robotik-run`, pytest |
+| [03_play_scenarios.py](03_play_scenarios.py) | Play a scenario to its end with `rk.run` (why not a `Mission`: see the script), then 60 times (inputs × seeds), and save the report. `--gui`: watch the first run | native part or `robotik-run` |
+| [04_test_scenarios.py](04_test_scenarios.py) | The same scenarios as pytest tests, one test per seed | native part or `robotik-run`, pytest |
 | [05_rl_random_search.py](05_rl_random_search.py) | Learn joint targets on 128 copies of a scenario (reinforcement learning). `--gui`: watch 16 copies learn side by side, then the arm play what it learnt | native part, numpy |
 | [06_desk_bridge.py](06_desk_bridge.py) | Connect your own simulator: a pretend simulator written as a `Backend` | `robotik-run` |
 | [07_desk_session.py](07_desk_session.py) | The same simulator, but your program owns the simulation loop (`Session`) | `robotik-run` |
 
-`03`, `04`, `06` and `07` have no `--gui`: RobotIK plays their scenarios in another program (`robotik-run`; `robotik-sim` shows them in 3D), and the robot of `06` and `07` does not move.
+`04`, `06` and `07` have no `--gui`: `04` is a test, and the robot of `06` and `07` lives in your simulator (it does not move).
 
 ## Run them
 
@@ -44,7 +44,8 @@ python3 examples/01_drive_robot.py
 python3 examples/01_drive_robot.py --gui                  # the same, with a window of RobotIK and the path of the tool
 python3 examples/02_plan_mission.py --gui
 python3 examples/03_play_scenarios.py                     # writes check_in.report.json in the current folder
-python3 -m pytest examples/04_test_scenarios.py
+python3 examples/03_play_scenarios.py --gui               # the same, the first run in a window
+python3 -m pytest examples/04_test_scenarios.py -v
 python3 examples/05_rl_random_search.py --gui             # learns, then shows the arm
 ```
 
@@ -63,6 +64,6 @@ python3 examples/07_desk_session.py $B/bin/robotik-run $DESK/scenarios/desk_exte
 
 ## Helper
 
-A small module, not an example: [_plugins.py](_plugins.py) goes to the folder of the plugin packages of RobotIK, where the paths of scenarios start.
+A small module, not an example: [_plugins.py](_plugins.py) finds the folder of the plugin packages of RobotIK; the scripts join it with the path of a scenario (`_plugins.folder() / "HelloWorld/scenarios/reach.scenario.yaml"`).
 
 Tutorials that go with the examples: [Drive a robot](../doc/tutorials/01-drive-a-robot.md), [A mission that plans](../doc/tutorials/04-a-mission-that-plans.md), [Reinforcement learning](../doc/tutorials/05-reinforcement-learning.md), [Your simulator](../doc/tutorials/06-your-simulator.md), [Own the loop](../doc/guides/own-the-loop.md).

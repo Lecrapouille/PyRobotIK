@@ -13,11 +13,8 @@ Usage: test_external_session.py <robotik-run> <desk_external.scenario.yaml> [<de
 import os
 import signal
 import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from pyrobotik.external import Answer, ExternalError, Pose, Sentence, Session  # noqa: E402
+from pyrobotik.external import Answer, ExternalError, Pose, Sentence, Session
 
 
 def play(session: Session) -> tuple[Answer, float]:

@@ -10,39 +10,30 @@ Each copy tries one candidate: a target for every joint, kept for the whole epis
 distance between the tool and the base of the robot, at each step. The best candidate of a generation is the
 centre of the next one, with half the spread. The 128 copies run together in the C++ threads of RobotIK.
 
-Usage: python3 examples/05_rl_random_search.py [--gui] [<HelloWorld/scenarios/hello.scenario.yaml>]
-(needs the native part, python3 bindings/build.py, and numpy). --gui shows the first 16 copies while they learn,
+Usage: python3 examples/05_rl_random_search.py [--gui] [<a .scenario.yaml of the arm>]
+(needs `pip install -e .`, the native part, python3 bindings/build.py, and numpy). --gui shows the first 16 copies while they learn,
 side by side in a window of RobotIK, in real time; then one arm plays the targets learnt.
 """
 
 import argparse
-import contextlib
-import sys
 from pathlib import Path
 
+import _plugins
 import numpy as np
 
-# Let the script find pyrobotik and _plugins without `pip install`.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pyrobotik as rk
 
-import _plugins  # noqa: E402
-import pyrobotik as rk  # noqa: E402
-
-SCENARIO = "HelloWorld/scenarios/hello.scenario.yaml"
+SCENARIO = _plugins.folder() / "HelloWorld/scenarios/hello.scenario.yaml"
 STEPS = 30        # actions per episode: 1.5 s with the default control period of 0.05 s
 GENERATIONS = 5
 
 
-def learn(scenario: str = SCENARIO, view: rk.Viewer | None = None) -> dict[str, float]:
+def learn(scenario: str | Path = SCENARIO, view: rk.Viewer | None = None) -> dict[str, float]:
     """Find joint targets that bring the tool close to the base of the arm; return them by joint name.
 
     `view` shows the first copies while they learn: as many as its grid has tiles.
     """
-    # 1. Go to the folder of the plugin packages of RobotIK: the paths of scenarios start there (HelloWorld/...).
-    _plugins.go()
-
-    # 2. 128 copies of the scenario, stepped together in C++ threads. In reinforcement learning, each copy is an
+    # 1. 128 copies of the scenario, stepped together in C++ threads. In reinforcement learning, each copy is an
     #    "environment": it takes an action (here, a target per joint) and gives back an observation and a reward.
     #    The reward is a condition of RobotIK, with a weight: -1 × the distance between the tool and the base.
     #    Higher is better, so the arm learns to fold. An episode ends after STEPS actions.
@@ -50,7 +41,7 @@ def learn(scenario: str = SCENARIO, view: rk.Viewer | None = None) -> dict[str, 
                           reward={"(distance robot.tool0 robot.base_link)": -1.0}, view=view)
     rng = np.random.default_rng(0)
 
-    # 3. Random search, the simplest learning: start from 0, try 128 random variations around the best,
+    # 2. Random search, the simplest learning: start from 0, try 128 random variations around the best,
     #    keep the one with the highest total reward, then search closer (half the spread) around it.
     best = np.zeros(env.action_size, dtype=np.float32)
     spread = 1.0
@@ -59,14 +50,14 @@ def learn(scenario: str = SCENARIO, view: rk.Viewer | None = None) -> dict[str, 
         candidates = best + spread * rng.standard_normal((env.num_envs, env.action_size)).astype(np.float32)
         candidates[0] = best                       # keep the best one in the race
 
-        # 4. Play one episode in the 128 copies at once, and add the rewards of each copy.
+        # 3. Play one episode in the 128 copies at once, and add the rewards of each copy.
         env.reset()
         returns = np.zeros(env.num_envs)
         for _ in range(STEPS):
             _, rewards, _, _, _ = env.step(candidates)
             returns += rewards
 
-        # 5. The best candidate, kept within the limits of the joints, is the centre of the next generation.
+        # 4. The best candidate, kept within the limits of the joints, is the centre of the next generation.
         best = np.clip(candidates[np.argmax(returns)], env.action_low, env.action_high)
         spread *= 0.5
         print(f"generation {generation}: best return {returns.max():.2f}, mean {returns.mean():.2f}")
@@ -92,11 +83,13 @@ if __name__ == "__main__":
     parser.add_argument("scenario", nargs="?", default=SCENARIO, help="the scenario of the copies")
     parser.add_argument("--gui", action="store_true", help="watch 16 copies learn, then the arm play the targets")
     options = parser.parse_args()
-    # A grid of 4 x 4 tiles: copy 0 (the best of the last generation) at the top left, then 15 new candidates.
-    watching = (rk.Viewer("The first 16 copies of each generation", grid=(4, 4), speed=1.0) if options.gui
-                else contextlib.nullcontext())
-    with watching as viewer:
-        best = learn(options.scenario, viewer)
+    if options.gui:
+        # A grid of 4 x 4 tiles: copy 0 (the best of the last generation) at the top left, then 15 new candidates.
+        # The window outlives the copies: learn() closes them before it returns.
+        with rk.Viewer("The first 16 copies of each generation", grid=(4, 4), speed=1.0) as window:
+            best = learn(options.scenario, window)
+    else:
+        best = learn(options.scenario)
     print("best targets", best)
     if options.gui:
         show(best)
