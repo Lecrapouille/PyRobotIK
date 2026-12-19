@@ -2,7 +2,7 @@
 
 [⏫ Reference](README.md)
 
-Every public name of PyRobotIK. Import them from `pyrobotik` (`import pyrobotik as rk`), the session from `pyrobotik.external`, and the environments of reinforcement learning from `rk.rl`. `Robot`, `Mission` and `rk.rl` need the native part (`python3 bindings/build.py`); the other names do not. `help(rk.run)` in Python gives the same text as the docstrings. Times are in seconds, distances in metres, angles in radians.
+Every public name of PyRobotIK. Import them from `pyrobotik` (`import pyrobotik as rk`), the session from `pyrobotik.external`, and the environments of reinforcement learning from `rk.rl`. `Robot`, `Mission`, `rk.rl`, `Viewer` and `Offscreen` need the native part (`python3 bindings/build.py`); the other names do not. `help(rk.run)` in Python gives the same text as the docstrings. Times are in seconds, distances in metres, angles in radians.
 
 ```mermaid
 classDiagram
@@ -53,6 +53,37 @@ classDiagram
     Simulation --> Session : uses
     Report o-- Result
     Result o-- Check
+```
+
+The native part, with its 3D view:
+
+```mermaid
+classDiagram
+    direction LR
+    class Robot {
+        +step(dt, count)
+        +run(duration)
+        +picture(width, height)
+    }
+    class Mission {
+        +load(path, seed, view)$
+        +run() Result
+        +achieve(goals) bool
+        +picture(width, height)
+    }
+    class VectorEnv {
+        +reset()
+        +step(actions)
+        +picture(width, height)
+    }
+    class Viewer {
+        +is_open
+        +draw(now)
+    }
+    class Offscreen
+    Robot --> Viewer : view=
+    Mission --> Viewer : view=
+    VectorEnv --> Offscreen : view=
 ```
 
 ## ▶ run
@@ -144,7 +175,7 @@ The results of several runs. A sequence of `Result`: `report[0]`, `len(report)`,
 
 ## 🤖 Robot
 
-`rk.Robot(model, *, floor=False, floating_base=False)`
+`rk.Robot(model, *, floor=False, floating_base=False, view=None)`
 
 One robot alone, simulated by MuJoCo in your process: no scenario, no other object. The clock moves only when you call `step` or `run`. A `with` block closes it.
 
@@ -153,6 +184,7 @@ One robot alone, simulated by MuJoCo in your process: no scenario, no other obje
 | `model` | A model id of a RobotIK pack (`"robotik.robots.generic.arm6.robot_6axis"`), or the path of a URDF file |
 | `floor` | Add a floor, for a robot that walks or rolls |
 | `floating_base` | The base is free (a robot that walks); False fixes it to the world (an arm) |
+| `view` | A `Viewer` (a window) or an `Offscreen` (pictures without a screen) that shows the robot in 3D; None: no view ([Viewer and Offscreen](#-viewer-and-offscreen)) |
 
 | Name | Meaning |
 |------|---------|
@@ -164,6 +196,7 @@ One robot alone, simulated by MuJoCo in your process: no scenario, no other obje
 | `fk(frame=None, joints=None)` | Forward kinematics: the `Pose` of `frame` in the frame of the base. `joints` (a list, or a dict by name) computes at other joint values; the robot does not move |
 | `pose(frame=None)` | The `Pose` of `frame` in the world, at the measured joints |
 | `ik(frame=None, position=None, orientation=None, *, seed=None, tolerance=1e-3)` | Inverse kinematics: one value per joint (in the order of `joints.names`) that puts `frame` at `position` (m, in the frame of the base) and `orientation` (quaternion w, x, y, z). `seed`: the joint values to start from. None when no solution is within `tolerance`, checked with `fk`. The robot does not move |
+| `picture(width=640, height=480)` | A picture of the robot from the camera of its view: a numpy array (`height`, `width`, 3) of uint8 (bytes without numpy). `RobotikError` without a view |
 | `close()` | Free the simulation; a closed robot raises `RobotikError` |
 
 ## 🦾 Joints and Joint
@@ -192,9 +225,9 @@ One robot alone, simulated by MuJoCo in your process: no scenario, no other obje
 
 ## 🎯 Mission
 
-`rk.Mission.load(path, *, seed=None)`
+`rk.Mission.load(path, *, seed=None, view=None)`
 
-A scenario played in your process, one step at a time: its world, its robot, its controller (behavior tree or planner), its assertions. A `with` block closes it.
+A scenario played in your process, one step at a time: its world, its robot, its controller (behavior tree or planner), its assertions. A `with` block closes it. `view` shows it in 3D, framed as its package asks ([Viewer and Offscreen](#-viewer-and-offscreen)).
 
 | Name | Meaning |
 |------|---------|
@@ -210,11 +243,12 @@ A scenario played in your process, one step at a time: its world, its robot, its
 | `holds(condition)` | True when a condition holds now |
 | `result()` | The `Result` so far; final once `finished` is True |
 | `reset(seed=None)` | Start again: the clock at 0, the world as its file says |
+| `picture(width=640, height=480)` | A picture of the scenario from the camera of its view, as for `Robot` |
 | `close()` | Free the simulation |
 
 ## 🏋 rk.rl
 
-`rk.rl.VectorEnv(path, count=8, *, threads=0, seed=0, robot=None, observe=(), reward=None, success=0.0, failure=0.0, control_period=0.05, physics_step=0.01, max_steps=200)`
+`rk.rl.VectorEnv(path, count=8, *, threads=0, seed=0, robot=None, observe=(), reward=None, success=0.0, failure=0.0, control_period=0.05, physics_step=0.01, max_steps=200, view=None)`
 
 `count` copies of a scenario, stepped together by C++ threads. It needs numpy. A copy whose episode ends starts again at once, with the next seed. The arrays are views on the memory of RobotIK: copy them to keep them after the next step.
 
@@ -228,6 +262,7 @@ A scenario played in your process, one step at a time: its world, its robot, its
 | `success`, `failure` | Added to the reward when the scenario ends and passes, or fails |
 | `control_period`, `physics_step` | The time between two actions, and the step of the physics (s) |
 | `max_steps` | Actions per episode before it is cut (`truncated`); 0: the scenario alone ends it |
+| `view` | A `Viewer` or an `Offscreen` that shows copy 0 only; give one with `cameras=False` (the default) |
 
 | Name | Meaning |
 |------|---------|
@@ -236,9 +271,26 @@ A scenario played in your process, one step at a time: its world, its robot, its
 | `reset()` | Start every copy; returns the observations, shape (`num_envs`, `observation_size`) |
 | `step(actions)` | `actions` of shape (`num_envs`, `action_size`): the target of each joint. Returns `observations, rewards, terminated, truncated, infos`; `infos[i]["end"]` is `"success"`, `"failure"`, `"time limit"` or `"aborted"` where an episode ended |
 | `action_space`, `observation_space` | Boxes of Gymnasium (needs gymnasium) |
+| `picture(width=640, height=480)` | A picture of copy 0 from the camera of its view |
 | `close()` | Free the copies |
 
-`rk.rl.Environment(path, **options)` is one copy, with the API of Gymnasium: `reset(seed=None) -> (observation, info)` and `step(action) -> (observation, reward, terminated, truncated, info)`. The options are those of `VectorEnv`. It is a `gymnasium.Env` when gymnasium is installed.
+`rk.rl.Environment(path, *, render_mode=None, render_size=(640, 480), **options)` is one copy, with the API of Gymnasium: `reset(seed=None) -> (observation, info)` and `step(action) -> (observation, reward, terminated, truncated, info)`. The options are those of `VectorEnv`. It is a `gymnasium.Env` when gymnasium is installed. `render_mode="human"` opens a window that follows the steps; `render_mode="rgb_array"` makes `render()` return a picture of `render_size` (width, height). The view only watches: the episodes are the same with and without it.
+
+## 🪟 Viewer and Offscreen
+
+`rk.Viewer(title="RobotIK", width=1280, height=720, *, cameras=False, speed=None)` and `rk.Offscreen(*, cameras=False)`
+
+The 3D view of RobotIK, the scene of robotik-sim without its panels. Give one as `view=` when you open a `Robot`, a `Mission` or a `VectorEnv`: the robots load their 3D models into it, so it cannot be added later. Open it first, and step the object in the thread that opened it. Close the object before its view; a `with` block closes it.
+
+A `Viewer` is a window. The object draws it by itself after its steps, at most 60 times a second. The left button of the mouse turns the camera, the right button moves it, the wheel brings it closer. When the user closes the window, the simulation goes on without it. An `Offscreen` has no window: it needs only a GPU and EGL (Linux), for a server or a test, and the object gives pictures (`picture`).
+
+| Name | Meaning |
+|------|---------|
+| `cameras` | True gives their pictures to the cameras of the robots, as robotik-sim does. False only watches: the robots see what they see without a view, so the run is the same with and without it |
+| `speed` | `Viewer` only. None: the steps do not wait, and a short scenario passes in a blink. A number: the steps wait so that the simulation goes this many times as fast as the clock (1.0: real time). Only the pace changes, not the run |
+| `is_open` | `Viewer` only: False once the user closed the window |
+| `draw(now)` | `Viewer` only: draw now, whatever the time since the last picture; `now` is the clock of the object (s) |
+| `close()` | Close the window or the context |
 
 ## 🔌 Backend
 

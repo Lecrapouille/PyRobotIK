@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+# Copyright (c) 2020-2026 Quentin Quadrat
+#
+# This file is part of PyRobotIK. It is available under the GNU GPL v3 or,
+# for users who cannot use the GPL, under a commercial license.
+# See LICENSING.md for details.
+
+"""The 3D view of RobotIK: a window (`Viewer`) or pictures without a screen (`Offscreen`). Private module, public
+names.
+
+A view is given when a `Robot`, a `Mission` or a learning environment is opened (`view=`): the robots load their
+meshes into it, so it cannot be added later. RobotIK draws the scene itself (librobotik-viewer-c.so, the only part
+that links OpenGL); Python only says when.
+"""
+
+from __future__ import annotations
+
+import time
+from ctypes import byref, c_uint8, c_void_p
+from typing import Any
+
+from . import _native
+from ._host import RobotikError
+
+#: The most pictures per second a window draws by itself: the simulation runs as fast as before, the window shows
+#: where it is.
+FRAMES_PER_SECOND = 60.0
+
+
+class _View:
+    """What `Viewer` and `Offscreen` share: the handle, the maker given to RobotIK, and the object drawn."""
+
+    def __init__(self, handle: int | None, what: str):
+        if not handle:
+            raise RobotikError(f"{what}: {_native.viewer_error()}")
+        self._pointer: c_void_p | None = c_void_p(handle)
+        self._owner: object | None = None
+        self._last_draw = 0.0
+
+    def _handle(self) -> c_void_p:
+        if self._pointer is None:
+            raise RobotikError("the view is closed")
+        return self._pointer
+
+    def _maker(self) -> Any:
+        """The maker for an `rk_*_open` call: a pointer to give, and the struct to keep while the call runs."""
+        maker = _native.viewer_library().rkv_maker(self._handle())
+        return byref(maker), maker
+
+    def _detach(self, owner: object) -> None:
+        """`owner` is about to be closed: the view draws nothing until the next object is opened with it."""
+        if self._owner is owner and self._pointer is not None:
+            _native.viewer_library().rkv_detach(self._pointer)
+            self._owner = None
+
+    def _follow(self, now: float) -> None:
+        """Called after each step of the owner: a window draws, at most FRAMES_PER_SECOND times a second."""
+
+    def _picture(self, now: float, width: int, height: int) -> Any:
+        """A picture of the view: a numpy array (height, width, 3) of uint8, or bytes when numpy is missing."""
+        if width <= 0 or height <= 0:
+            raise ValueError("a picture needs a positive width and height")
+        buffer = (c_uint8 * (width * height * 3))()
+        status = _native.viewer_library().rkv_picture(self._handle(), float(now), int(width), int(height), buffer)
+        if status < 0:
+            raise RobotikError(f"picture: {_native.viewer_error()}")
+        try:
+            import numpy
+        except ImportError:
+            return bytes(buffer)
+        return numpy.frombuffer(buffer, dtype=numpy.uint8).reshape(height, width, 3).copy()
+
+    def close(self) -> None:
+        """Close the window or the context. Close the objects it draws first. A `with` block calls it."""
+        if getattr(self, "_pointer", None) is not None:
+            _native.viewer_library().rkv_close(self._pointer)
+            self._pointer = None
+
+    def __enter__(self) -> Any:
+        return self
+
+    def __exit__(self, *_exception: object) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        self.close()
+
+
+class Viewer(_View):
+    """A window that shows a robot or a scenario in 3D, as robotik-sim does, without its panels.
+
+    Give it as `view=` when you open a `Robot`, a `Mission` or a learning environment. The object then draws the
+    window by itself after its steps, at most 60 times a second. By default the simulation runs as fast as without
+    the window, often much faster than real time; give `speed=1.0` to watch it at the pace of the clock. The left
+    button of the mouse turns the camera, the right button moves it, the wheel brings it closer.
+
+    Example (it needs a screen, so it is not a doctest)::
+
+        import pyrobotik as rk
+
+        with rk.Viewer("pick and place", speed=1.0) as viewer:
+            with rk.Mission.load("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=viewer) as mission:
+                print(mission.run().passed)
+
+    Open the window before the object, and step the object in the thread that opened it. When the user closes
+    the window, the simulation goes on without it: `is_open` is then False.
+
+    Args:
+        title: The title of the window.
+        width: The width of the window, in pixels of the screen.
+        height: The height of the window.
+        cameras: True gives their pictures to the cameras of the robots, as robotik-sim does. False (the default)
+            only watches: the robots see what they see without a view, so the run is the same with and without
+            the window.
+        speed: None (the default): the steps do not wait. A number: the steps wait so that the simulation goes
+            this many times as fast as the clock of the wall (1.0: real time, 0.5: half speed). Only the pace
+            changes, not the run.
+
+    Raises:
+        RobotikError: No screen, no OpenGL 4.5, or the view part of RobotIK is not built.
+    """
+
+    def __init__(self, title: str = "RobotIK", width: int = 1280, height: int = 720, *, cameras: bool = False,
+                 speed: float | None = None):
+        if speed is not None and not speed > 0.0:
+            raise ValueError("speed must be positive, or None for no wait")
+        handle = _native.viewer_library().rkv_window_open(title.encode(), int(width), int(height), int(cameras))
+        super().__init__(handle, "Viewer")
+        #: How many times as fast as the wall clock the simulation goes; None: as fast as it can.
+        self.speed = speed
+        self._start: tuple[float, float] | None = None
+
+    @property
+    def is_open(self) -> bool:
+        """False once the user closed the window (or after `close`)."""
+        return self._pointer is not None and bool(_native.viewer_library().rkv_is_open(self._pointer))
+
+    def draw(self, now: float) -> None:
+        """Draw the window now, whatever the time since the last picture; waits for the refresh of the screen.
+
+        Args:
+            now: The clock of the object drawn (s): the people of a story play their clips for the time it moved.
+        """
+        if self.is_open:
+            _native.viewer_library().rkv_draw(self._handle(), float(now))
+            self._last_draw = time.monotonic()
+
+    def _follow(self, now: float) -> None:
+        if self.speed is not None:
+            # Wait until the wall clock catches up with the simulation. A clock that went back (a reset, a new
+            # object) starts the count again.
+            wall = time.monotonic()
+            if self._start is None or now < self._start[0]:
+                self._start = (now, wall)
+            ahead = self._start[1] + (now - self._start[0]) / self.speed - wall
+            if ahead > 0.0:
+                time.sleep(ahead)
+        if time.monotonic() - self._last_draw >= 1.0 / FRAMES_PER_SECOND:
+            self.draw(now)
+
+    def __repr__(self) -> str:
+        return f"Viewer(open={self.is_open})"
+
+
+class Offscreen(_View):
+    """Pictures of a robot or a scenario without a screen: a server, a test, a video of an episode.
+
+    Give it as `view=` when you open a `Robot`, a `Mission` or a learning environment, then ask the object for
+    pictures: `picture(width, height)`. RobotIK draws with an OpenGL context without a window (EGL, Linux).
+
+    Example (it needs a GPU, so it is not a doctest; tests/test_viewer.py runs the same)::
+
+        with rk.Offscreen() as offscreen:
+            with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=offscreen) as robot:
+                robot.run(0.5)
+                print(robot.picture(320, 240).shape)        # (240, 320, 3)
+
+    Args:
+        cameras: As for `Viewer`.
+
+    Raises:
+        RobotikError: No GPU or no EGL on this computer, or the view part of RobotIK is not built.
+    """
+
+    def __init__(self, *, cameras: bool = False):
+        super().__init__(_native.viewer_library().rkv_offscreen_open(int(cameras)), "Offscreen")
+
+    def __repr__(self) -> str:
+        return f"Offscreen(closed={self._pointer is None})"
+
+
+def maker_of(view: _View | None) -> Any:
+    """The rk_view_maker pointer to give to an rk_*_open call (None for no view), and the struct to keep alive."""
+    if view is None:
+        return None, None
+    if not isinstance(view, _View):
+        raise TypeError(f"view must be an rk.Viewer or an rk.Offscreen, not {type(view).__name__}")
+    return view._maker()
+
+
+def abandon(view: _View | None) -> None:
+    """An rk_*_open call with the maker of `view` failed: the view it may have made went with the object."""
+    if view is not None and view._pointer is not None:
+        _native.viewer_library().rkv_detach(view._pointer)
+        view._owner = None
+
+
+def adopt(view: _View | None, owner: object) -> None:
+    """`owner` was opened with the maker of `view`: it owns the view drawn, and detaches it when it closes."""
+    if view is not None:
+        view._owner = owner
+
+
+def picture_of(view: _View | None, now: float, width: int, height: int) -> Any:
+    """The picture of the view of an object, or RobotikError when it was opened without one."""
+    if view is None:
+        raise RobotikError("no view: open the object with view=rk.Offscreen() or view=rk.Viewer(...)")
+    return view._picture(now, width, height)
+
+
+__all__ = ["FRAMES_PER_SECOND", "Offscreen", "Viewer"]

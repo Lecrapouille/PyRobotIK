@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `pyrobotik.Viewer`: a window of RobotIK that shows a `Robot`, a `Mission` or the copy 0 of a `rl.VectorEnv`, given as `view=` when the object opens. It draws itself after the steps, at most 60 times a second; `speed` paces the steps on the wall clock. `pyrobotik.Offscreen`: the same view without a screen (EGL). The view only watches by default (`cameras=False`): the run is the same with and without it.
+- `picture(width, height)` on `Robot`, `Mission` and `rl.VectorEnv`: a numpy array (height, width, 3) of uint8.
+- `rl.Environment(render_mode="human" | "rgb_array", render_size=(w, h))` and `render()`, as Gymnasium asks.
+- `Mission.time` reads the clock of the simulation.
+- Guide: Watch a robot in 3D.
+
+### Removed
+
+- The examples `01a`, `01b`, `02a`, `02b`, `05a`, `05b` and `examples/_view3d.py` (matplotlib, `--save`): `01_drive_robot.py`, `02_plan_mission.py` and `05_rl_random_search.py` take `--gui` and show the window of RobotIK.
+
 ## 0.3.0
 
 ### Added

@@ -37,9 +37,10 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping, Sequence
 from ctypes import POINTER, c_double, c_float, c_longlong, c_uint8, c_void_p
+from pathlib import Path
 from typing import Any
 
-from . import _native
+from . import _native, _viewer
 from ._host import RobotikError
 
 __all__ = ["Environment", "VectorEnv"]
@@ -93,6 +94,9 @@ class VectorEnv:
         control_period: The time between two actions (s of the scenario).
         physics_step: The step of the physics (s); `control_period / physics_step` physics steps per action.
         max_steps: Actions per episode before it is cut (`truncated`); 0: no cut, the scenario ends it.
+        view: Shows copy 0 in 3D: an `rk.Viewer` (a window, drawn by itself after the steps) or an `rk.Offscreen`
+            (pictures, `picture`). Give one whose `cameras` is False (the default): copy 0 then learns as the
+            others, and its steps on a C++ thread use no GPU. None: no view.
 
     Raises:
         RobotikError: The scenario does not load, a condition does not compile, numpy or the native part is
@@ -114,19 +118,27 @@ class VectorEnv:
         control_period: float = 0.05,
         physics_step: float = 0.01,
         max_steps: int = 200,
+        view: _viewer._View | None = None,
     ):
         np = _numpy()
         library = _native.library()
+        maker, _kept = _viewer.maker_of(view)
         rewards = {} if reward is None else ({reward: 1.0} if isinstance(reward, str) else dict(reward))
         weights = (c_double * max(1, len(rewards)))(*rewards.values())
         handle = library.rk_pool_open(
             os.fspath(path).encode(), _native.plugins_folder(), (robot or "").encode(), int(count), int(threads),
             int(seed), "\n".join(observe).encode(), "\n".join(rewards).encode(), weights, float(success),
-            float(failure), float(control_period), float(physics_step), int(max_steps),
+            float(failure), float(control_period), float(physics_step), int(max_steps), maker,
         )
         if not handle:
+            _viewer.abandon(view)
             raise RobotikError(f"VectorEnv({os.fspath(path)!r}): {_native.error()}")
         self._pointer: c_void_p | None = c_void_p(handle)
+        self._view = view
+        _viewer.adopt(view, self)
+        self._control_period = float(control_period)
+        #: The time drawn for copy 0: one control period per step. The pool has no clock of its own.
+        self._clock = 0.0
         #: The scenario file.
         self.path = os.fspath(path)
         #: The conditions added to the observation, in order.
@@ -182,6 +194,7 @@ class VectorEnv:
             The observations, an array of shape (num_envs, observation_size).
         """
         _native.check(_native.library().rk_pool_reset(self._handle()), "reset")
+        self._clock = 0.0
         return self._observations
 
     def step(self, actions: Any) -> tuple[Any, Any, Any, Any, list[dict[str, Any]]]:
@@ -200,15 +213,31 @@ class VectorEnv:
         self._actions[:] = np.clip(np.asarray(actions, dtype=np.float32).reshape(self._actions.shape),
                                    self.action_low, self.action_high)
         _native.check(_native.library().rk_pool_step(self._handle()), "step")
+        self._clock += self._control_period
+        if self._view is not None:
+            self._view._follow(self._clock)
         ends = self._ends
         terminated = (ends == SUCCESS) | (ends == FAILURE)
         truncated = (ends == TIME_LIMIT) | (ends == ABORTED)
         infos = [{"end": ENDS[int(end)]} if end else {} for end in ends]
         return self._observations, self._rewards, terminated, truncated, infos
 
+    def picture(self, width: int = 640, height: int = 480) -> Any:
+        """A picture of copy 0 from the camera of its view (RGB, top row first).
+
+        Returns:
+            A numpy array of shape (height, width, 3) of uint8.
+
+        Raises:
+            RobotikError: The environments were opened without a view.
+        """
+        return _viewer.picture_of(self._view, self._clock, width, height)
+
     def close(self) -> None:
         """Free the copies and their threads. A `with` block calls it."""
         if getattr(self, "_pointer", None) is not None:
+            if self._view is not None:
+                self._view._detach(self)
             _native.library().rk_pool_close(self._pointer)
             self._pointer = None
 
@@ -257,17 +286,40 @@ class Environment(_Base):  # type: ignore[misc,valid-type]
         >>> observation, info = env.reset(seed=1)
         >>> observation, reward, terminated, truncated, info = env.step(env.action_low * 0)
 
+    `render_mode="human"` opens a window that follows the episodes; `render_mode="rgb_array"` makes `render()`
+    return a picture, taken without a screen. The view only watches: the episodes are the same with and without
+    it.
+
     Args:
         path: A scenario file of a RobotIK package.
+        render_mode: None, `"human"` (a window, drawn after each step) or `"rgb_array"` (`render()` returns a
+            numpy array of shape (height, width, 3)).
+        render_size: The (width, height) of the pictures of `"rgb_array"`.
         **options: As for `VectorEnv` (`observe`, `reward`, `success`, `failure`, `max_steps`...).
+
+    Raises:
+        ValueError: An unknown render mode.
     """
 
-    metadata: dict[str, Any] = {"render_modes": []}
+    metadata: dict[str, Any] = {"render_modes": ["human", "rgb_array"], "render_fps": 20}
 
-    def __init__(self, path: str | os.PathLike, **options: Any):
+    def __init__(self, path: str | os.PathLike, *, render_mode: str | None = None,
+                 render_size: tuple[int, int] = (640, 480), **options: Any):
+        if render_mode not in (None, "human", "rgb_array"):
+            raise ValueError(f"render_mode must be None, 'human' or 'rgb_array', not {render_mode!r}")
         self._options = dict(options)
         self._path = path
-        self._vector = VectorEnv(path, 1, threads=1, **options)
+        #: The render mode of Gymnasium, given at construction.
+        self.render_mode = render_mode
+        self._render_size = render_size
+        self._view: _viewer._View | None = None
+        if render_mode == "human":
+            self._view = _viewer.Viewer(Path(os.fspath(path)).name.split(".")[0])
+        elif render_mode == "rgb_array":
+            self._view = _viewer.Offscreen()
+        # One action per control period: the pace of a window that shows each step.
+        self.metadata = {**self.metadata, "render_fps": round(1.0 / options.get("control_period", 0.05))}
+        self._vector = VectorEnv(path, 1, threads=1, view=self._view, **options)
         #: The bounds of the actions, as in `VectorEnv`.
         self.action_low = self._vector.action_low
         self.action_high = self._vector.action_high
@@ -284,7 +336,7 @@ class Environment(_Base):  # type: ignore[misc,valid-type]
         """Start an episode. A seed starts the sequence of seeds again from it."""
         if seed is not None:
             self._vector.close()
-            self._vector = VectorEnv(self._path, 1, threads=1, **{**self._options, "seed": seed})
+            self._vector = VectorEnv(self._path, 1, threads=1, view=self._view, **{**self._options, "seed": seed})
         return self._vector.reset()[0].copy(), {}
 
     def step(self, action: Any) -> tuple[Any, float, bool, bool, dict[str, Any]]:
@@ -292,6 +344,18 @@ class Environment(_Base):  # type: ignore[misc,valid-type]
         observations, rewards, terminated, truncated, infos = self._vector.step(_numpy().asarray(action)[None, :])
         return observations[0].copy(), float(rewards[0]), bool(terminated[0]), bool(truncated[0]), infos[0]
 
+    def render(self) -> Any:
+        """With `"rgb_array"`: the picture of the scenario now. With `"human"`: draw the window now. None
+        otherwise."""
+        if self.render_mode == "rgb_array":
+            return self._vector.picture(*self._render_size)
+        if isinstance(self._view, _viewer.Viewer):
+            self._view.draw(self._vector._clock)
+        return None
+
     def close(self) -> None:
-        """Free the scenario."""
+        """Free the scenario, and its window or its context."""
         self._vector.close()
+        if self._view is not None:
+            self._view.close()
+            self._view = None

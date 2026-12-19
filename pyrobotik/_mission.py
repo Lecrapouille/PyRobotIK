@@ -15,7 +15,7 @@ import os
 from ctypes import c_void_p
 from typing import Any
 
-from . import _native
+from . import _native, _viewer
 from ._host import RobotikError
 from ._report import Check, Result
 from ._robot import RobotView
@@ -47,28 +47,36 @@ class Mission:
     Use `Mission.load(path)` to open one.
     """
 
-    def __init__(self, handle: int, path: str):
+    def __init__(self, handle: int, path: str, view: _viewer._View | None = None):
         self._pointer: c_void_p | None = c_void_p(handle)
         #: The scenario file.
         self.path = path
         self._robot: RobotView | None = None
+        self._view = view
 
     @classmethod
-    def load(cls, path: str | os.PathLike, *, seed: int | None = None) -> Mission:
+    def load(cls, path: str | os.PathLike, *, seed: int | None = None,
+             view: _viewer._View | None = None) -> Mission:
         """Open a scenario of a RobotIK package and start it (its clock at 0).
 
         Args:
             path: A scenario file of a package (a folder with a `plugin.yaml` that lists it).
             seed: The seed of the random draws; None takes the seed of the scenario file.
+            view: Shows the scenario in 3D, framed as its package asks: an `rk.Viewer` (a window, drawn by
+                itself after the steps, in `run` and `achieve` too) or an `rk.Offscreen` (pictures without a
+                screen, `picture`). None: no view.
 
         Raises:
             RobotikError: The scenario or its package does not load; the native part is not built.
         """
         library = _native.library()
-        handle = library.rk_simulation_open(os.fspath(path).encode(), _native.plugins_folder())
+        maker, _kept = _viewer.maker_of(view)
+        handle = library.rk_simulation_open(os.fspath(path).encode(), _native.plugins_folder(), maker)
         if not handle:
+            _viewer.abandon(view)
             raise RobotikError(f"Mission.load({os.fspath(path)!r}): {_native.error()}")
-        mission = cls(handle, os.fspath(path))
+        mission = cls(handle, os.fspath(path), view)
+        _viewer.adopt(view, mission)
         mission.reset(seed)
         return mission
 
@@ -94,7 +102,7 @@ class Mission:
     @property
     def time(self) -> float:
         """The clock of the scenario (s since the start)."""
-        return float(self._state()["time"])
+        return float(_native.library().rk_simulation_time(self._handle()))
 
     @property
     def status(self) -> str:
@@ -127,7 +135,16 @@ class Mission:
         Returns:
             True when the scenario ended.
         """
-        status = _native.library().rk_simulation_step(self._handle(), dt, count)
+        library = _native.library()
+        if isinstance(self._view, _viewer.Viewer):
+            # One step at a time: the window shows the scenario while it runs.
+            for _ in range(count):
+                ended = bool(_native.check(library.rk_simulation_step(self._handle(), dt, 1), "step"))
+                self._view._follow(self.time)
+                if ended:
+                    return True
+            return False
+        status = library.rk_simulation_step(self._handle(), dt, count)
         return bool(_native.check(status, "step"))
 
     def run(self, timeout: float | None = None, dt: float = STEP) -> Result:
@@ -218,9 +235,22 @@ class Mission:
             raw=state,
         )
 
+    def picture(self, width: int = 640, height: int = 480) -> Any:
+        """A picture of the scenario from the camera of its view (RGB, top row first).
+
+        Returns:
+            A numpy array of shape (height, width, 3) of uint8; bytes in the same order when numpy is missing.
+
+        Raises:
+            RobotikError: The mission was opened without a view.
+        """
+        return _viewer.picture_of(self._view, self.time, width, height)
+
     def close(self) -> None:
         """Free the scenario and its library. A `with` block calls it."""
         if getattr(self, "_pointer", None) is not None:
+            if self._view is not None:
+                self._view._detach(self)
             _native.library().rk_simulation_close(self._pointer)
             self._pointer = None
 

@@ -27,6 +27,9 @@ and needs only ROBOTIK_BIN.
     rk.run("my_package/scenarios/greeter.scenario.yaml", backend=MySimulator())    # another simulator
     env = rk.rl.VectorEnv("HelloWorld/scenarios/hello.scenario.yaml", count=128)   # reinforcement learning
 
+    with rk.Viewer("pick") as viewer:                                # see it in 3D
+        rk.Mission.load("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=viewer).run()
+
 Documentation: doc/README.md of the repository.
 """
 
@@ -38,13 +41,14 @@ from ._report import Check, Report, Result
 from ._robot import Joint, JointLimits, Joints, Robot, RobotView
 from ._running import Experiment, run
 from ._simulation import Backend, Simulation, Snapshot
+from ._viewer import Offscreen, Viewer
 from .external import Answer, ExternalError, Pose, Run, Sentence
 
 __version__ = "0.3.0"
 
 # The names live in private modules: show them as `pyrobotik.X` in messages, `help()` and tracebacks.
-for _public in (Backend, Check, Experiment, Joint, JointLimits, Joints, Mission, Report, Result, Robot, RobotView,
-                RobotikError, Simulation, Snapshot, run):
+for _public in (Backend, Check, Experiment, Joint, JointLimits, Joints, Mission, Offscreen, Report, Result, Robot,
+                RobotView, RobotikError, Simulation, Snapshot, Viewer, run):
     _public.__module__ = __name__
 del _public
 
@@ -58,6 +62,7 @@ __all__ = [
     "JointLimits",
     "Joints",
     "Mission",
+    "Offscreen",
     "Pose",
     "Report",
     "Result",
@@ -68,6 +73,7 @@ __all__ = [
     "Sentence",
     "Simulation",
     "Snapshot",
+    "Viewer",
     "rl",
     "run",
 ]

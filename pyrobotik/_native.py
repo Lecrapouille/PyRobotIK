@@ -34,13 +34,23 @@ API_VERSION = 1
 ERROR, OK, UNHEALTHY = -1, 0, 1
 
 _library: ctypes.CDLL | None = None
+_viewer: ctypes.CDLL | None = None
 _build: Path | None = None
+
+
+class ViewMaker(ctypes.Structure):
+    """rk_view_maker of robotik_c.h: the function of librobotik-viewer-c that makes a view, and its handle."""
+
+    _fields_ = [("make", c_void_p), ("user", c_void_p)]
+
+
+_MAKER = POINTER(ViewMaker)
 
 _DOUBLES = POINTER(c_double)
 _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_api_version": (c_int, []),
     "rk_last_error": (c_char_p, []),
-    "rk_robot_open": (c_void_p, [c_char_p, c_int, c_int, c_int]),
+    "rk_robot_open": (c_void_p, [c_char_p, c_int, c_int, c_int, _MAKER]),
     "rk_robot_close": (None, [c_void_p]),
     "rk_robot_step": (c_int, [c_void_p, c_double, c_int]),
     "rk_robot_health": (c_int, [c_void_p, POINTER(c_char_p)]),
@@ -55,7 +65,8 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_joint_reached": (c_int, [c_void_p, c_int, c_int, c_double]),
     "rk_frame_pose": (c_int, [c_void_p, c_int, c_char_p, _DOUBLES, c_int, _DOUBLES]),
     "rk_inverse_kinematics": (c_int, [c_void_p, c_int, c_char_p, _DOUBLES, c_int, _DOUBLES, _DOUBLES]),
-    "rk_simulation_open": (c_void_p, [c_char_p, c_char_p]),
+    "rk_simulation_open": (c_void_p, [c_char_p, c_char_p, _MAKER]),
+    "rk_simulation_time": (c_double, [c_void_p]),
     "rk_simulation_close": (None, [c_void_p]),
     "rk_simulation_reset": (c_int, [c_void_p, c_longlong]),
     "rk_simulation_step": (c_int, [c_void_p, c_double, c_int]),
@@ -64,7 +75,7 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_simulation_evaluate": (c_char_p, [c_void_p, c_char_p]),
     "rk_simulation_achieve": (c_int, [c_void_p, c_char_p]),
     "rk_pool_open": (c_void_p, [c_char_p, c_char_p, c_char_p, c_int, c_int, c_ulonglong, c_char_p, c_char_p,
-                                _DOUBLES, c_double, c_double, c_double, c_double, c_int]),
+                                _DOUBLES, c_double, c_double, c_double, c_double, c_int, _MAKER]),
     "rk_pool_close": (None, [c_void_p]),
     "rk_pool_sizes": (c_int, [c_void_p, POINTER(c_longlong)]),
     "rk_pool_buffers": (c_int, [c_void_p, POINTER(POINTER(ctypes.c_float)), POINTER(POINTER(ctypes.c_float)),
@@ -74,6 +85,19 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_pool_step": (c_int, [c_void_p]),
     "rk_pool_joint_names": (c_char_p, [c_void_p]),
     "rk_pool_joint_limits": (c_int, [c_void_p, _DOUBLES, _DOUBLES]),
+}
+
+#: The functions of robotik_viewer_c.h (librobotik-viewer-c.so).
+_VIEWER_SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
+    "rkv_last_error": (c_char_p, []),
+    "rkv_window_open": (c_void_p, [c_char_p, c_int, c_int, c_int]),
+    "rkv_offscreen_open": (c_void_p, [c_int]),
+    "rkv_close": (None, [c_void_p]),
+    "rkv_maker": (ViewMaker, [c_void_p]),
+    "rkv_detach": (None, [c_void_p]),
+    "rkv_draw": (c_int, [c_void_p, c_double]),
+    "rkv_is_open": (c_int, [c_void_p]),
+    "rkv_picture": (c_int, [c_void_p, c_double, c_int, c_int, POINTER(c_uint8)]),
 }
 
 
@@ -137,6 +161,41 @@ def library() -> ctypes.CDLL:
         function.argtypes = arguments
     _library = loaded
     return loaded
+
+
+def viewer_library() -> ctypes.CDLL:
+    """The C interface of the 3D view of RobotIK (librobotik-viewer-c.so), loaded once, after librobotik-c.
+
+    Apart from librobotik-c because only it links OpenGL: a program that draws nothing never loads it.
+
+    Raises:
+        RobotikError: The library is not built or does not load.
+    """
+    global _viewer
+    if _viewer is not None:
+        return _viewer
+    library()
+    path = None if _build is None else _build / "lib" / "librobotik-viewer-c.so"
+    if path is None or not path.exists():
+        raise RobotikError(
+            "the 3D view of RobotIK (librobotik-viewer-c.so) is not found: run `python3 bindings/build.py` in the "
+            "PyRobotIK folder"
+        )
+    try:
+        loaded = ctypes.CDLL(str(path))
+    except OSError as error:
+        raise RobotikError(f"{path} does not load ({error}): build RobotIK again (make robotik-viewer-c)") from error
+    for name, (result, arguments) in _VIEWER_SIGNATURES.items():
+        function = getattr(loaded, name)
+        function.restype = result
+        function.argtypes = arguments
+    _viewer = loaded
+    return loaded
+
+
+def viewer_error() -> str:
+    """The message of the last failure of the view library."""
+    return (viewer_library().rkv_last_error() or b"").decode()
 
 
 def plugins_folder() -> bytes:

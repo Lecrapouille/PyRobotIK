@@ -34,7 +34,7 @@ robot.joints.targets = [0, 0.5, 0, 1, 0, 0]             # radians, one per joint
 robot.run(2)                                            # 2 seconds of simulation
 q = robot.ik("tool0", position=(0.4, 0, 0.5))           # joint angles for this position
 ```
-You can run the complete example in [01a_drive_robot.py](examples/01a_drive_robot.py).
+You can run the complete example in [01_drive_robot.py](examples/01_drive_robot.py); add `--gui` to watch the arm in a window of RobotIK.
 
 ## 🚀 Install
 
@@ -70,7 +70,7 @@ You can set a target for each joint and read its current position.
 
 If you know the joint angles, you can calculate the tool position (forward kinematics). If you know the desired tool position, you can calculate the joint angles (inverse kinematics).
 
-[Tutorial](doc/tutorials/01-drive-a-robot.md) · [01a_drive_robot.py](examples/01a_drive_robot.py) · [01b_drive_robot_3d.py](examples/01b_drive_robot_3d.py) (watch the arm move in 3D)
+[Tutorial](doc/tutorials/01-drive-a-robot.md) · [01_drive_robot.py](examples/01_drive_robot.py) (`--gui`: watch the arm move in 3D)
 
 ```python
 robot.joints["joint2"].target = 0.3
@@ -81,7 +81,7 @@ print(robot.fk("tool0").position)          # where the tool is, in metres
 
 Load a scenario and give the robot a goal. The planner calculates the steps to reach the goal. During the simulation, you can ask if the cube is inside the box.
 
-[Tutorial](doc/tutorials/04-a-mission-that-plans.md) · [02a_plan_mission.py](examples/02a_plan_mission.py) · [02b_plan_mission_3d.py](examples/02b_plan_mission_3d.py) (watch it in 3D)
+[Tutorial](doc/tutorials/04-a-mission-that-plans.md) · [02_plan_mission.py](examples/02_plan_mission.py) (`--gui`: watch it in 3D)
 
 ```python
 mission = rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
@@ -118,7 +118,7 @@ def test_check_in(seed):
 
 A policy is a rule that helps the robot choose an action from what it observes. To train a policy, you can run many copies of a scenario in parallel. RobotIK uses C++ threads to advance all copies by one step at a time.
 
-[Tutorial](doc/tutorials/05-reinforcement-learning.md) · [05a_rl_random_search.py](examples/05a_rl_random_search.py) · [05b_rl_random_search_3d.py](examples/05b_rl_random_search_3d.py) (the result in 3D)
+[Tutorial](doc/tutorials/05-reinforcement-learning.md) · [05_rl_random_search.py](examples/05_rl_random_search.py) (`--gui`: the result in 3D)
 
 ```python
 env = rk.rl.VectorEnv("HelloWorld/scenarios/hello.scenario.yaml", count=128)
@@ -155,7 +155,7 @@ If your program controls the simulation loop, use `pyrobotik.external.Session` t
 |------|-----------------|
 | [Documentation index](doc/README.md) | Find a page by task |
 | [Tutorials](doc/tutorials/README.md) | Learn step by step, from moving a robot to connecting your simulator |
-| [Guides](doc/guides/README.md) | Use pytest, repeat a failed run or control the simulation loop |
+| [Guides](doc/guides/README.md) | Use pytest, repeat a failed run, control the simulation loop or watch a robot in 3D |
 | [Concepts](doc/concepts/README.md) | Understand how PyRobotIK works and what its limits are |
 | [API](doc/reference/api.md), [Errors](doc/reference/errors.md), [Glossary](doc/reference/glossary.md) | Find a function, understand an error or learn a technical term |
 | [examples/](examples/) | Run a script for each task in [What you can do](#-what-you-can-do) |

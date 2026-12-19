@@ -15,8 +15,9 @@ import os
 from collections.abc import Iterator, Mapping, Sequence
 from ctypes import byref, c_char_p, c_double, c_void_p
 from dataclasses import dataclass
+from typing import Any
 
-from . import _native
+from . import _native, _viewer
 from ._host import RobotikError
 from .external import Pose
 
@@ -362,17 +363,24 @@ class Robot(_Body):
         model: A model id of a RobotIK pack (`robotik.robots.generic.arm6.robot_6axis`) or the path of a URDF file.
         floor: Add a floor (for a robot that walks or rolls).
         floating_base: The base is free (a robot that walks); False fixes it to the world (an arm).
+        view: Shows the robot in 3D: an `rk.Viewer` (a window, drawn by itself after the steps) or an
+            `rk.Offscreen` (pictures without a screen, `picture`). None: no view.
 
     Raises:
         RobotikError: The model is not found, or its URDF is wrong; the native part is not built.
     """
 
-    def __init__(self, model: str | os.PathLike, *, floor: bool = False, floating_base: bool = False):
+    def __init__(self, model: str | os.PathLike, *, floor: bool = False, floating_base: bool = False,
+                 view: _viewer._View | None = None):
         library = _native.library()
-        handle = library.rk_robot_open(os.fspath(model).encode(), 1, int(floor), int(floating_base))
+        maker, _kept = _viewer.maker_of(view)
+        handle = library.rk_robot_open(os.fspath(model).encode(), 1, int(floor), int(floating_base), maker)
         if not handle:
+            _viewer.abandon(view)
             raise RobotikError(f"Robot({os.fspath(model)!r}): {_native.error()}")
         self._pointer = c_void_p(handle)
+        self._view = view
+        _viewer.adopt(view, self)
         #: The model the robot was opened from.
         self.model = os.fspath(model)
         #: The joints of the robot, by name.
@@ -402,6 +410,15 @@ class Robot(_Body):
                 its motors are then in their safe state, the steps after this one are not made, and the message
                 says why. MuJoCo never loses the robot.
         """
+        if isinstance(self._view, _viewer.Viewer):
+            # One step at a time: the window shows the robot while it moves.
+            for _ in range(count):
+                self._step(dt, 1)
+                self._view._follow(self.time)
+        else:
+            self._step(dt, count)
+
+    def _step(self, dt: float, count: int) -> None:
         status = _native.check(_native.library().rk_robot_step(self._handle(), dt, count), "step")
         if status == _native.UNHEALTHY:
             why = c_char_p()
@@ -412,9 +429,22 @@ class Robot(_Body):
         """Advance the simulation by `duration` seconds, in steps of `dt`: the joints move toward their targets."""
         self.step(dt, max(1, round(duration / dt)))
 
+    def picture(self, width: int = 640, height: int = 480) -> Any:
+        """A picture of the robot from the camera of its view (RGB, top row first).
+
+        Returns:
+            A numpy array of shape (height, width, 3) of uint8; bytes in the same order when numpy is missing.
+
+        Raises:
+            RobotikError: The robot was opened without a view.
+        """
+        return _viewer.picture_of(self._view, self.time, width, height)
+
     def close(self) -> None:
         """Free the robot and its physics. A `with` block calls it."""
         if getattr(self, "_pointer", None) is not None:
+            if self._view is not None:
+                self._view._detach(self)
             _native.library().rk_robot_close(self._pointer)
             self._pointer = None
 

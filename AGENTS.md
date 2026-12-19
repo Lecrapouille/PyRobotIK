@@ -29,11 +29,12 @@ pyrobotik/_report.py    Check, Result, Report: the JSON report (private module, 
 pyrobotik/_running.py   run(), Experiment (private module, public names)
 pyrobotik/_simulation.py Simulation, Backend, Snapshot (private module, public names)
 pyrobotik/external.py   Session and the protocol types (public module)
-pyrobotik/_native.py    load librobotik-c.so of the RobotIK build with ctypes (private)
+pyrobotik/_native.py    load librobotik-c.so (and librobotik-viewer-c.so) of the RobotIK build with ctypes (private)
 pyrobotik/_robot.py     Robot, Joints, Joint, RobotView (private module, public names)
 pyrobotik/_mission.py   Mission (private module, public names)
 pyrobotik/rl.py         VectorEnv, Environment (public module, needs numpy)
-bindings/build.py       make robotik-c in RobotIK, record its build (pyrobotik/_robotik_build.json)
+pyrobotik/_viewer.py    Viewer, Offscreen: the 3D view given as view= (private module, public names)
+bindings/build.py       make robotik-c robotik-viewer-c in RobotIK, record its build (pyrobotik/_robotik_build.json)
 tests/                  pytest; integration tests need a RobotIK build
 examples/               runnable scripts, one per use
 doc/                    Diátaxis: tutorials, guides, concepts, reference

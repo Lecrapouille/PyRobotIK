@@ -4,10 +4,10 @@
 #
 # This file is part of PyRobotIK. See LICENSING.md for details.
 
-"""Build the C interface of RobotIK (librobotik-c.so) and record the RobotIK build PyRobotIK uses.
+"""Build the C interfaces of RobotIK (librobotik-c.so, librobotik-viewer-c.so) and record the build PyRobotIK uses.
 
-The C interface lives in RobotIK (src/capi/robotik_c.h): this script runs `make robotik-c` in the RobotIK folder,
-then writes pyrobotik/_robotik_build.json. PyRobotIK finds there the library, the programs, the plugin packages and
+The C interfaces live in RobotIK (src/capi/robotik_c.h, robotik_viewer_c.h for the 3D view): this script runs
+`make robotik-c robotik-viewer-c` in the RobotIK folder, then writes pyrobotik/_robotik_build.json. PyRobotIK finds there the library, the programs, the plugin packages and
 the data of RobotIK, without ROBOTIK_BIN.
 
 Usage: python3 bindings/build.py [--robotik <RobotIK folder>] [--build <build folder>] [--no-make]
@@ -34,8 +34,8 @@ def main() -> None:
     robotik = options.robotik.resolve()
     build = (options.build or robotik / "build" / "linux-gcc-debug").resolve()
     if not options.no_make:
-        print("make robotik-c in", robotik)
-        subprocess.run(["make", "-C", str(robotik), "robotik-c"], check=True)
+        print("make robotik-c robotik-viewer-c in", robotik)
+        subprocess.run(["make", "-C", str(robotik), "robotik-c", "robotik-viewer-c"], check=True)
     library = build / "lib" / "librobotik-c.so"
     if not library.exists():
         sys.exit(f"{library} not found: build RobotIK (make robotik-c in its folder), or give --build")

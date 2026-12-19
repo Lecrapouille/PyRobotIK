@@ -55,7 +55,7 @@ A copy whose episode ends starts again at once with the next seed. `terminated[i
 
 ## 🎲 Learn by random search
 
-[examples/05a_rl_random_search.py](../../examples/05a_rl_random_search.py) learns targets that fold the arm. Each of the 128 copies tries one candidate: a target for every joint, held for a whole episode. The best candidate of a generation becomes the centre of the next one, with half the spread:
+[examples/05_rl_random_search.py](../../examples/05_rl_random_search.py) learns targets that fold the arm. Each of the 128 copies tries one candidate: a target for every joint, held for a whole episode. The best candidate of a generation becomes the centre of the next one, with half the spread:
 
 ```python
 for generation in range(GENERATIONS):
@@ -71,7 +71,7 @@ for generation in range(GENERATIONS):
 ```
 
 ```bash
-python3 ~/PyRobotik/examples/05a_rl_random_search.py
+python3 ~/PyRobotik/examples/05_rl_random_search.py
 ```
 
 ```text
