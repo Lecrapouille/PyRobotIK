@@ -363,7 +363,7 @@ class Robot(_Body):
         model: A model id of a RobotIK pack (`robotik.robots.generic.arm6.robot_6axis`) or the path of a URDF file.
         floor: Add a floor (for a robot that walks or rolls).
         floating_base: The base is free (a robot that walks); False fixes it to the world (an arm).
-        view: Shows the robot in 3D: an `rk.Viewer` (a window, drawn by itself after the steps) or an
+        view: Shows the robot in 3D: an `rk.Window` (a window, drawn by itself after the steps) or an
             `rk.Offscreen` (pictures without a screen, `picture`). None: no view.
 
     Raises:
@@ -411,7 +411,7 @@ class Robot(_Body):
                 its motors are then in their safe state, the steps after this one are not made, and the message
                 says why. MuJoCo never loses the robot.
         """
-        if isinstance(self._view, _viewer.Viewer):
+        if isinstance(self._view, _viewer.Window):
             # One step at a time: the window shows the robot while it moves.
             for _ in range(count):
                 self._step(dt, 1)

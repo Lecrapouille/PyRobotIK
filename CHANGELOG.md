@@ -2,15 +2,19 @@
 
 ## Unreleased
 
+### Breaking
+
+- `pyrobotik.Viewer` is renamed `pyrobotik.Window`: it is a window, and "viewer" sounded like an application. Same arguments, same behaviour: write `rk.Window("pick", speed=1.0)` where you wrote `rk.Viewer("pick", speed=1.0)`. `Viewer` was in no release.
+
 ### Added
 
-- `pyrobotik.Viewer`: a window of RobotIK that shows a `Robot`, a `Mission` or the copy 0 of a `rl.VectorEnv`, given as `view=` when the object opens. It draws itself after the steps, at most 60 times a second; `speed` paces the steps on the wall clock. `pyrobotik.Offscreen`: the same view without a screen (EGL). The view only watches by default (`cameras=False`): the run is the same with and without it.
+- `pyrobotik.Window`: a window of RobotIK that shows a `Robot`, a `Mission` or the copy 0 of a `rl.VectorEnv`, given as `view=` when the object opens. It draws itself after the steps, at most 60 times a second; `speed` paces the steps on the wall clock. `pyrobotik.Offscreen`: the same view without a screen (EGL). The view only watches by default (`cameras=False`): the run is the same with and without it.
 - `picture(width, height)` on `Robot`, `Mission` and `rl.VectorEnv`: a numpy array (height, width, 3) of uint8.
 - `rl.Environment(render_mode="human" | "rgb_array", render_size=(w, h))` and `render()`, as Gymnasium asks.
 - `Mission.time` reads the clock of the simulation.
 - `rk.run` plays the scenario in the Python process when the native part is built (`rk_run` of RobotIK, the loop of robotik-run): no subprocess, no temporary file. `executable=` still plays it with robotik-run. `rk.run(view=...)` shows the run in 3D. An `Experiment` of a scenario with seeds and inputs runs its runs in the process too; an experiment file stays a robotik-run subprocess.
-- `grid=(columns, rows)` on `Viewer` and `Offscreen`: a `VectorEnv` shows its first copies side by side, one per tile, and `picture()` gives the whole grid. Other objects refuse a grid of more than one tile. `examples/05_rl_random_search.py --gui` shows 16 copies while they learn.
-- `trail="tool0"` on `Viewer` and `Offscreen`, and `set_trail`: the view draws the path of a frame of each robot as a line. `mark(pose)` and `clear_marks()` draw the axes of a point. The cameras of the robots never see them. `examples/01_drive_robot.py --gui` draws the path of the tool and the target of `ik`.
+- `grid=(columns, rows)` on `Window` and `Offscreen`: a `VectorEnv` shows its first copies side by side, one per tile, and `picture()` gives the whole grid. Other objects refuse a grid of more than one tile. `examples/05_rl_random_search.py --gui` shows 16 copies while they learn.
+- `trail="tool0"` on `Window` and `Offscreen`, and `set_trail`: the view draws the path of a frame of each robot as a line. `mark(pose)` and `clear_marks()` draw the axes of a point. The cameras of the robots never see them. `examples/01_drive_robot.py --gui` draws the path of the tool and the target of `ik`.
 - Guide: Watch a robot in 3D.
 
 ### Removed

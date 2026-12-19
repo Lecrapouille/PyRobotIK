@@ -5,7 +5,7 @@
 # for users who cannot use the GPL, under a commercial license.
 # See LICENSING.md for details.
 
-"""The 3D view of RobotIK: a window (`Viewer`) or pictures without a screen (`Offscreen`). Private module, public
+"""The 3D view of RobotIK: a window (`Window`) or pictures without a screen (`Offscreen`). Private module, public
 names.
 
 A view is given when a `Robot`, a `Mission` or a learning environment is opened (`view=`): the robots load their
@@ -35,7 +35,7 @@ TRAIL_POINTS = 2000
 
 
 class _View:
-    """What `Viewer` and `Offscreen` share: the handle, the maker given to RobotIK, and the object drawn."""
+    """What `Window` and `Offscreen` share: the handle, the maker given to RobotIK, and the object drawn."""
 
     def __init__(self, handle: int | None, what: str, grid: tuple[int, int], trail: str | None, trail_points: int):
         if not handle:
@@ -138,7 +138,7 @@ class _View:
         self.close()
 
 
-class Viewer(_View):
+class Window(_View):
     """A window that shows a robot or a scenario in 3D, as robotik-sim does, without its panels.
 
     Give it as `view=` when you open a `Robot`, a `Mission` or a learning environment. The object then draws the
@@ -151,8 +151,8 @@ class Viewer(_View):
 
         import pyrobotik as rk
 
-        with rk.Viewer("pick and place", speed=1.0) as viewer:
-            with rk.Mission.load("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=viewer) as mission:
+        with rk.Window("pick and place", speed=1.0) as window:
+            with rk.Mission.load("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=window) as mission:
                 print(mission.run().passed)
 
     Open the window before the object, and step the object in the thread that opened it. When the user closes
@@ -189,7 +189,7 @@ class Viewer(_View):
         columns, rows = _grid(grid)
         handle = _native.viewer_library().rkv_window_open(title.encode(), int(width), int(height), int(cameras),
                                                           columns, rows)
-        super().__init__(handle, "Viewer", (columns, rows), trail, trail_points)
+        super().__init__(handle, "Window", (columns, rows), trail, trail_points)
         #: How many times as fast as the wall clock the simulation goes; None: as fast as it can.
         self.speed = speed
         self._start: tuple[float, float] | None = None
@@ -225,7 +225,7 @@ class Viewer(_View):
             self.draw(now)
 
     def __repr__(self) -> str:
-        return f"Viewer(open={self.is_open})"
+        return f"Window(open={self.is_open})"
 
 
 class Offscreen(_View):
@@ -242,10 +242,10 @@ class Offscreen(_View):
                 print(robot.picture(320, 240).shape)        # (240, 320, 3)
 
     Args:
-        cameras: As for `Viewer`.
-        grid: As for `Viewer`: a picture of an `rl.VectorEnv` then holds its first copies side by side.
-        trail: As for `Viewer`.
-        trail_points: As for `Viewer`.
+        cameras: As for `Window`.
+        grid: As for `Window`: a picture of an `rl.VectorEnv` then holds its first copies side by side.
+        trail: As for `Window`.
+        trail_points: As for `Window`.
 
     Raises:
         ValueError: A grid without a tile, or fewer than 2 points of a path.
@@ -281,7 +281,7 @@ def maker_of(view: _View | None, *, tiles: bool = False) -> Any:
     if view is None:
         return None, None
     if not isinstance(view, _View):
-        raise TypeError(f"view must be an rk.Viewer or an rk.Offscreen, not {type(view).__name__}")
+        raise TypeError(f"view must be an rk.Window or an rk.Offscreen, not {type(view).__name__}")
     if not tiles and view.grid != (1, 1):
         raise ValueError(f"a grid {view.grid} shows the copies of an rl.VectorEnv: give this object a view of one tile")
     return view._maker()
@@ -308,8 +308,8 @@ def adopt(view: _View | None, owner: object) -> None:
 def picture_of(view: _View | None, now: float, width: int, height: int) -> Any:
     """The picture of the view of an object, or RobotikError when it was opened without one."""
     if view is None:
-        raise RobotikError("no view: open the object with view=rk.Offscreen() or view=rk.Viewer(...)")
+        raise RobotikError("no view: open the object with view=rk.Offscreen() or view=rk.Window(...)")
     return view._picture(now, width, height)
 
 
-__all__ = ["FRAMES_PER_SECOND", "Offscreen", "Viewer"]
+__all__ = ["FRAMES_PER_SECOND", "Offscreen", "Window"]

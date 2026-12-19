@@ -94,7 +94,7 @@ class VectorEnv:
         control_period: The time between two actions (s of the scenario).
         physics_step: The step of the physics (s); `control_period / physics_step` physics steps per action.
         max_steps: Actions per episode before it is cut (`truncated`); 0: no cut, the scenario ends it.
-        view: Shows copies in 3D: an `rk.Viewer` (a window, drawn by itself after the steps) or an `rk.Offscreen`
+        view: Shows copies in 3D: an `rk.Window` (a window, drawn by itself after the steps) or an `rk.Offscreen`
             (pictures, `picture`). A view of one tile shows copy 0; a `grid=(4, 4)` shows the first 16 copies side
             by side. Give one whose `cameras` is False (the default): the copies shown then learn as the others,
             and their steps on the C++ threads use no GPU. None: no view.
@@ -317,7 +317,7 @@ class Environment(_Base):  # type: ignore[misc,valid-type]
         self._render_size = render_size
         self._view: _viewer._View | None = None
         if render_mode == "human":
-            self._view = _viewer.Viewer(Path(os.fspath(path)).name.split(".")[0])
+            self._view = _viewer.Window(Path(os.fspath(path)).name.split(".")[0])
         elif render_mode == "rgb_array":
             self._view = _viewer.Offscreen()
         # One action per control period: the pace of a window that shows each step.
@@ -352,7 +352,7 @@ class Environment(_Base):  # type: ignore[misc,valid-type]
         otherwise."""
         if self.render_mode == "rgb_array":
             return self._vector.picture(*self._render_size)
-        if isinstance(self._view, _viewer.Viewer):
+        if isinstance(self._view, _viewer.Window):
             self._view.draw(self._vector._clock)
         return None
 

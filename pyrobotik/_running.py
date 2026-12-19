@@ -70,7 +70,7 @@ def run(
         backend: Your simulator, for a scenario whose physics is `backend: external`.
         executable: The path of robotik-run; None looks in the folder of ROBOTIK_BIN, then on the PATH.
         verbose: Print the trace of the run (what each skill and the story do); with robotik-run, its report too.
-        view: Shows the run in 3D: an `rk.Viewer` (a window, drawn during the run) or an `rk.Offscreen`. Needs the
+        view: Shows the run in 3D: an `rk.Window` (a window, drawn during the run) or an `rk.Offscreen`. Needs the
             native part; not with `backend` nor `executable`.
 
     Returns:

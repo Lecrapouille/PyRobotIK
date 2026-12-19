@@ -5,7 +5,7 @@
 
 """The 3D view of RobotIK from Python: pictures without a screen (rk.Offscreen) of a robot, a mission and the
 learning environments. Skipped without the view part of RobotIK or without an OpenGL context (EGL). The window
-(rk.Viewer) needs a screen: it is not tested here."""
+(rk.Window) needs a screen: it is not tested here."""
 
 import pytest
 
@@ -172,8 +172,8 @@ def test_a_grid_is_for_the_copies_of_a_vector_env(grid, plugins):
 
 def test_the_pace_starts_again_after_a_reset(monkeypatch):
     # A window that never opens: only the pace of _follow is tested, with a clock of the wall that the test moves.
-    viewer = rk.Viewer.__new__(rk.Viewer)
-    viewer.speed, viewer._start, viewer._last_now, viewer._last_draw = 1.0, None, 0.0, float("inf")
+    window = rk.Window.__new__(rk.Window)
+    window.speed, window._start, window._last_now, window._last_draw = 1.0, None, 0.0, float("inf")
     wall = [0.0]
     slept = []
     monkeypatch.setattr(pyrobotik._viewer.time, "monotonic", lambda: wall[0])
@@ -185,5 +185,5 @@ def test_the_pace_starts_again_after_a_reset(monkeypatch):
     monkeypatch.setattr(pyrobotik._viewer.time, "sleep", sleep)
     for episode in range(2):
         for step in range(1, 11):
-            viewer._follow(0.05 * step)   # each episode starts again at 0.05 s, as after VectorEnv.reset()
+            window._follow(0.05 * step)   # each episode starts again at 0.05 s, as after VectorEnv.reset()
     assert sum(slept) == pytest.approx(2 * 0.45)

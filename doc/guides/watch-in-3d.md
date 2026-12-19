@@ -13,8 +13,8 @@ Open the window first, then give it as `view=` to the object. The robots load th
 ```python
 import pyrobotik as rk
 
-with rk.Viewer("pick and place", speed=1.0) as viewer:
-    with rk.Mission.load("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=viewer) as mission:
+with rk.Window("pick and place", speed=1.0) as window:
+    with rk.Mission.load("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=window) as mission:
         print(mission.run().passed)
 ```
 
@@ -22,27 +22,27 @@ The mission draws the window by itself after its steps, in `run` and `achieve` t
 
 `speed=1.0` makes the steps wait for the clock of the wall. Without it, the steps do not wait: this scenario of 8 s then passes in less than a second, and you see only a blink. `speed=0.5` shows it at half speed.
 
-`rk.Robot(model, view=viewer)` and `rk.rl.VectorEnv(path, count, view=viewer)` take a view the same way. A `VectorEnv` shows its copy 0, or a grid of copies ([below](#-watch-the-copies-learn)).
+`rk.Robot(model, view=window)` and `rk.rl.VectorEnv(path, count, view=window)` take a view the same way. A `VectorEnv` shows its copy 0, or a grid of copies ([below](#-watch-the-copies-learn)).
 
-Step the object in the thread that opened the window. Close the object before the window: the `with` blocks above do it in the right order. When the user closes the window, the simulation goes on without it, and `viewer.is_open` becomes False.
+Step the object in the thread that opened the window. Close the object before the window: the `with` blocks above do it in the right order. When the user closes the window, the simulation goes on without it, and `window.is_open` becomes False.
 
 ## ✏ Draw the path of the tool
 
 `trail="tool0"` draws the path that the frame `tool0` of each robot follows, as a line of one colour per robot. `mark` draws three small axes (X red, Y green, Z blue) at a point, for example the target of `ik`, until `clear_marks`:
 
 ```python
-with rk.Viewer("A 6-axis arm", speed=1.0, trail="tool0") as viewer:
-    with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=viewer) as robot:
+with rk.Window("A 6-axis arm", speed=1.0, trail="tool0") as window:
+    with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=window) as robot:
         robot.joints.targets = [0, 0.5, 0, 1, 0, 0]
         robot.run(2)
-        viewer.mark((0.4, 0, 0.5))                       # where the tool must go
+        window.mark((0.4, 0, 0.5))                       # where the tool must go
         robot.joints.targets = robot.ik("tool0", position=(0.4, 0, 0.5))
         robot.run(2)
 ```
 
 ![The 6-axis arm with a cyan line from the top of its first pose to the point it reached, where three small axes mark the target.](images/trail.png)
 
-The path keeps its last 2000 points (`trail_points`). The view adds a point when the frame moved by 1 mm or more, so a robot at rest keeps its history. The path starts again when the object is reset. `viewer.set_trail(None)` removes it, and `set_trail("tool0")` draws it again. The position of a mark is in the world of the simulation; for a robot bolted at the origin it is also the frame of its base, the frame of `ik`. The cameras of the robots never see the path nor the marks.
+The path keeps its last 2000 points (`trail_points`). The view adds a point when the frame moved by 1 mm or more, so a robot at rest keeps its history. The path starts again when the object is reset. `window.set_trail(None)` removes it, and `set_trail("tool0")` draws it again. The position of a mark is in the world of the simulation; for a robot bolted at the origin it is also the frame of its base, the frame of `ik`. The cameras of the robots never see the path nor the marks.
 
 `examples/01_drive_robot.py --gui` draws the path of the tool and the target of `ik` this way.
 
@@ -51,8 +51,8 @@ The path keeps its last 2000 points (`trail_points`). The view adds a point when
 A `VectorEnv` of 128 copies is hard to follow through one of them. Give the view a grid: it shows the first copies side by side, one per tile, in reading order (copy 0 at the top left).
 
 ```python
-with rk.Viewer("16 candidates", grid=(4, 4), speed=1.0) as viewer:
-    with rk.rl.VectorEnv("HelloWorld/scenarios/hello.scenario.yaml", count=128, view=viewer) as env:
+with rk.Window("16 candidates", grid=(4, 4), speed=1.0) as window:
+    with rk.rl.VectorEnv("HelloWorld/scenarios/hello.scenario.yaml", count=128, view=window) as env:
         observations = env.reset()
         for _ in range(30):
             observations, rewards, terminated, truncated, infos = env.step(policy(observations))
@@ -96,14 +96,14 @@ env.close()
 
 By default, a view only watches (`cameras=False`): the cameras of the robots get no pictures from it, so the robots see what they see without a view. A script gives the same results with and without its window, and an episode the same rewards. The test `test_a_view_does_not_change_the_run` checks it on PickAndPlace.
 
-`rk.Viewer(..., cameras=True)` gives the robot cameras their pictures, as robotik-sim does. The run can then differ from a run without a view, because the perception sees real pictures.
+`rk.Window(..., cameras=True)` gives the robot cameras their pictures, as robotik-sim does. The run can then differ from a run without a view, because the perception sees real pictures.
 
 ## 🐞 Errors
 
 | Message | What to do |
 |---------|------------|
 | `the 3D view of RobotIK (librobotik-viewer-c.so) is not found` | Run `python3 bindings/build.py` again: it builds the view library too |
-| `Viewer: ... Cannot open an OpenGL 4.5 window` | There is no screen, or no OpenGL 4.5: use `rk.Offscreen()` |
+| `Window: ... Cannot open an OpenGL 4.5 window` | There is no screen, or no OpenGL 4.5: use `rk.Offscreen()` |
 | `Offscreen: ...` | This computer has no GPU that EGL can use without a screen |
 | `no view: open the object with view=...` | `picture()` of an object opened without a view |
 

@@ -32,7 +32,7 @@ SCENARIO = _plugins.folder() / "Reception/scenarios/check_in.scenario.yaml"
 REPORT = Path("check_in.report.json")  # in the current folder
 
 
-def main(view: rk.Viewer | None) -> None:
+def main(view: rk.Window | None) -> None:
     """Play the scenario once (shown in `view`, if any), then 60 times; save the report."""
     # 1. Play it once. The inputs are the values the scenario declares it can change: here, the name of the host.
     #    The seed fixes the random draws (when the visitor arrives, how they walk): the same seed gives the same run.
@@ -62,7 +62,7 @@ if __name__ == "__main__":
     parser.add_argument("--gui", action="store_true", help="show the first run in a window, in real time")
     options = parser.parse_args()
     if options.gui:
-        with rk.Viewer("A visitor checks in at the hotel desk", speed=1.0) as window:
+        with rk.Window("A visitor checks in at the hotel desk", speed=1.0) as window:
             main(window)
     else:
         main(None)

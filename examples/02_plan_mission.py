@@ -25,7 +25,7 @@ import pyrobotik as rk
 SCENARIO = _plugins.folder() / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"
 
 
-def main(view: rk.Viewer | None) -> None:
+def main(view: rk.Window | None) -> None:
     """Give the goal and check it; `view` is the window that shows the scenario, or None."""
     # 1. Load the scenario. Nothing has moved yet: the clock of the scenario is at 0 s. `with` closes the mission
     #    at the end of the block, like a C++ destructor at the end of a scope.
@@ -60,7 +60,7 @@ if __name__ == "__main__":
     if options.gui:
         # A window of RobotIK, opened before the mission that loads its 3D models into it, closed after it. The
         # window only watches: the run is the same with and without it.
-        with rk.Viewer("The planner puts the red cube in the box", speed=1.0) as window:
+        with rk.Window("The planner puts the red cube in the box", speed=1.0) as window:
             main(window)
     else:
         main(None)

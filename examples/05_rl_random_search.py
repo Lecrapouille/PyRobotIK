@@ -28,7 +28,7 @@ STEPS = 30        # actions per episode: 1.5 s with the default control period o
 GENERATIONS = 5
 
 
-def learn(scenario: str | Path = SCENARIO, view: rk.Viewer | None = None) -> dict[str, float]:
+def learn(scenario: str | Path = SCENARIO, view: rk.Window | None = None) -> dict[str, float]:
     """Find joint targets that bring the tool close to the base of the arm; return them by joint name.
 
     `view` shows the first copies while they learn: as many as its grid has tiles.
@@ -71,8 +71,8 @@ def show(targets: dict[str, float], seconds: float = 3.0) -> None:
     """Play the targets on one arm, in a window of RobotIK, in real time."""
     # The robot of the HelloWorld scenario, robot_6axis. It starts straight up, as in each episode, and its joints
     # go to the targets learnt: the tool comes close to the base.
-    with rk.Viewer("The arm plays the targets it learnt", speed=1.0) as viewer:
-        with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=viewer) as robot:
+    with rk.Window("The arm plays the targets it learnt", speed=1.0) as window:
+        with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=window) as robot:
             robot.joints.targets = targets
             robot.run(seconds)
             print("tool to base:", round(sum(v * v for v in robot.fk("tool0").position) ** 0.5, 2), "m")
@@ -86,7 +86,7 @@ if __name__ == "__main__":
     if options.gui:
         # A grid of 4 x 4 tiles: copy 0 (the best of the last generation) at the top left, then 15 new candidates.
         # The window outlives the copies: learn() closes them before it returns.
-        with rk.Viewer("The first 16 copies of each generation", grid=(4, 4), speed=1.0) as window:
+        with rk.Window("The first 16 copies of each generation", grid=(4, 4), speed=1.0) as window:
             best = learn(options.scenario, window)
     else:
         best = learn(options.scenario)

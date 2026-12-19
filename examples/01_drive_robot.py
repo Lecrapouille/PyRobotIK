@@ -19,7 +19,7 @@ import argparse
 import pyrobotik as rk
 
 
-def main(view: rk.Viewer | None) -> None:
+def main(view: rk.Window | None) -> None:
     """Drive the arm; `view` is the window that shows it, or None."""
     # 1. Load a robot. The name is a model of RobotIK: the pack robotik.robots.generic.arm6, its robot robot_6axis
     #    (an URDF file). RobotIK builds the arm and its physics (MuJoCo) inside this Python process. The clock of
@@ -66,7 +66,7 @@ if __name__ == "__main__":
         # A window of RobotIK, opened before the robot: the robot loads its 3D models into it, so the window must
         # outlive it (the robot closes at the end of main, the window after). speed=1.0 makes the steps wait for the
         # wall clock; trail="tool0" draws the path of the tool.
-        with rk.Viewer("A 6-axis arm", speed=1.0, trail="tool0") as window:
+        with rk.Window("A 6-axis arm", speed=1.0, trail="tool0") as window:
             main(window)
     else:
         main(None)

@@ -62,7 +62,7 @@ class Mission:
         Args:
             path: A scenario file of a package (a folder with a `plugin.yaml` that lists it).
             seed: The seed of the random draws; None takes the seed of the scenario file.
-            view: Shows the scenario in 3D, framed as its package asks: an `rk.Viewer` (a window, drawn by
+            view: Shows the scenario in 3D, framed as its package asks: an `rk.Window` (a window, drawn by
                 itself after the steps, in `run` and `achieve` too) or an `rk.Offscreen` (pictures without a
                 screen, `picture`). None: no view.
 
@@ -137,7 +137,7 @@ class Mission:
             True when the scenario ended.
         """
         library = _native.library()
-        if isinstance(self._view, _viewer.Viewer):
+        if isinstance(self._view, _viewer.Window):
             # One step at a time: the window shows the scenario while it runs.
             for _ in range(count):
                 ended = bool(_native.check(library.rk_simulation_step(self._handle(), dt, 1), "step"))
