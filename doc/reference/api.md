@@ -88,9 +88,9 @@ classDiagram
 
 ## ▶ run
 
-`rk.run(path, *, seed=None, inputs=None, backend=None, executable=None, verbose=False) -> Result`
+`rk.run(path, *, seed=None, inputs=None, backend=None, executable=None, verbose=False, view=None) -> Result`
 
-Plays one scenario once and returns its result. A failed assertion gives a `Result` whose `passed` is False; an error is a run that could not be played.
+Plays one scenario once and returns its result. A failed assertion gives a `Result` whose `passed` is False; an error is a run that could not be played. When the native part is built and `executable` is not given, the run happens in your process, with the same loop as `robotik-run`: same step, same timeout, same result. Else `robotik-run` plays it. In your process, a plugin that crashes stops Python too; give `executable` to keep a run in its own program.
 
 | Argument | Meaning |
 |----------|---------|
@@ -98,10 +98,11 @@ Plays one scenario once and returns its result. A failed assertion gives a `Resu
 | `seed` | The seed of the random draws; None takes the `seed` of the scenario file |
 | `inputs` | Values of some inputs of the scenario, by name: `{"host": "Durand", "arrival": 600}`. The others take their default. True and False are written `true` and `false` |
 | `backend` | Your simulator (a `Backend`), for a scenario whose physics is `backend: external` |
-| `executable` | The path of `robotik-run`; None looks in the folder of the environment variable `ROBOTIK_BIN`, then on the `PATH` |
-| `verbose` | Print what `robotik-run` prints: its report and its trace |
+| `executable` | The path of `robotik-run`: the run then happens in that program. None plays it in your process when the native part is built, else looks for `robotik-run` in the folder of the environment variable `ROBOTIK_BIN`, then on the `PATH` |
+| `verbose` | Print the trace of the run (what the story and each skill did); with `robotik-run`, its report too |
+| `view` | A `Viewer` (a window drawn during the run) or an `Offscreen` ([Viewer and Offscreen](#-viewer-and-offscreen)); needs the native part, not with `backend` nor `executable` |
 
-Raises `ValueError` for an experiment or a factory file, `RobotikError` when the run cannot be played ([Errors](errors.md)).
+Raises `ValueError` for an experiment or a factory file, or a `view` with `backend` or `executable`, `RobotikError` when the run cannot be played ([Errors](errors.md)).
 
 ## 🔁 Experiment
 

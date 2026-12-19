@@ -4,9 +4,10 @@ PyRobotIK: the Python door to RobotIK (C++ robotics library, `../Robotik`,
 https://github.com/Lecrapouille/Robotik). Python >= 3.10, no runtime
 dependency (numpy for `rl`). Two parts: a native part (librobotik-c.so, the C API
 of RobotIK `src/capi/robotik_c.h`, loaded with ctypes) runs RobotIK in the process: `Robot` (joints, fk, ik),
-`Mission` (a scenario stepped from Python, PDDL goals), `rl.VectorEnv`. A
+`Mission` (a scenario stepped from Python, PDDL goals), `rl.VectorEnv`, `run()`
+(`rk_run`, the loop of robotik-run), the 3D view (librobotik-viewer-c). A
 process part drives the RobotIK hosts (`robotik-run`, `robotik-sim`): play
-scenarios and experiments, read their reports, connect another simulator
+experiment files (and `run()` without the native part or with `executable=`), read their reports, connect another simulator
 (external backend, JSON-RPC over TCP). Sensors, Cell, skills in Python are
 future work: ROADMAP.md (a proposal, not the current API).
 
@@ -26,7 +27,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 pyrobotik/__init__.py   public facade: everything a user imports
 pyrobotik/_host.py      find and call robotik-run (private)
 pyrobotik/_report.py    Check, Result, Report: the JSON report (private module, public classes)
-pyrobotik/_running.py   run(), Experiment (private module, public names)
+pyrobotik/_running.py   run() (in the process with rk_run, else robotik-run), Experiment (private module, public names)
 pyrobotik/_simulation.py Simulation, Backend, Snapshot (private module, public names)
 pyrobotik/external.py   Session and the protocol types (public module)
 pyrobotik/_native.py    load librobotik-c.so (and librobotik-viewer-c.so) of the RobotIK build with ctypes (private)

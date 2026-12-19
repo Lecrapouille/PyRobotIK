@@ -46,6 +46,9 @@ class ViewMaker(ctypes.Structure):
 
 _MAKER = POINTER(ViewMaker)
 
+#: rk_stepped of robotik_c.h: called by rk_run after each step with the clock of the scenario.
+STEPPED = ctypes.CFUNCTYPE(None, c_double, c_void_p)
+
 _DOUBLES = POINTER(c_double)
 _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_api_version": (c_int, []),
@@ -74,6 +77,7 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_simulation_state": (c_char_p, [c_void_p]),
     "rk_simulation_evaluate": (c_char_p, [c_void_p, c_char_p]),
     "rk_simulation_achieve": (c_int, [c_void_p, c_char_p]),
+    "rk_run": (c_char_p, [c_char_p, c_longlong, c_char_p, c_char_p, c_char_p, c_int, _MAKER, STEPPED, c_void_p]),
     "rk_pool_open": (c_void_p, [c_char_p, c_char_p, c_char_p, c_int, c_int, c_ulonglong, c_char_p, c_char_p,
                                 _DOUBLES, c_double, c_double, c_double, c_double, c_int, _MAKER]),
     "rk_pool_close": (None, [c_void_p]),

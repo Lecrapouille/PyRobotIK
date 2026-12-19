@@ -94,6 +94,8 @@ def test_run_plays_a_scenario_not_an_experiment():
 
 
 def test_a_missing_robotik_run_says_how_to_find_it(monkeypatch, tmp_path):
+    # Without the native part, run() needs robotik-run.
+    monkeypatch.setattr(rk._native, "available", lambda: False)
     monkeypatch.setenv("ROBOTIK_BIN", str(tmp_path))
     with pytest.raises(rk.RobotikError, match="ROBOTIK_BIN"):
         rk.run("x.scenario.yaml")

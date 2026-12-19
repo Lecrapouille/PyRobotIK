@@ -63,6 +63,15 @@ def test_a_view_does_not_change_the_run(offscreen, plugins):
     assert seen.time == pytest.approx(alone.time)
 
 
+def test_run_draws_its_view_during_the_run(offscreen, plugins):
+    drawn = []
+    offscreen._follow = drawn.append
+    result = rk.run(plugins / "HelloWorld/scenarios/reach.scenario.yaml", seed=3, view=offscreen)
+    assert result.passed and drawn and drawn[-1] > drawn[0]
+    with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=offscreen) as robot:
+        assert robot.picture(32, 24).shape == (24, 32, 3)   # the view is free again
+
+
 def test_a_closed_object_has_no_picture(offscreen):
     robot = rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=offscreen)
     robot.close()

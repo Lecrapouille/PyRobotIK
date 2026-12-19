@@ -10,11 +10,13 @@
 from __future__ import annotations
 
 import itertools
+import json
 import os
+import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from . import _host
+from . import _host, _native, _viewer
 from ._report import Report, Result
 from ._simulation import Backend, Simulation
 
@@ -35,11 +37,17 @@ def run(
     backend: Backend | None = None,
     executable: str | os.PathLike | None = None,
     verbose: bool = False,
+    view: _viewer._View | None = None,
 ) -> Result:
     """Play a scenario once and return its result.
 
-    Without `backend`, RobotIK simulates everything (`robotik-run`, no window). With `backend`, your simulator owns
-    the physics and the time, and RobotIK plays the story and judges the assertions (see `Simulation`).
+    Without `backend`, RobotIK simulates everything, without a window unless `view` is given. When the native part
+    is built (`python3 bindings/build.py`) and `executable` is not given, the run happens in this process, as
+    robotik-run would play it: no other program, no temporary file. Else robotik-run plays it. In this process, a
+    plugin that crashes stops Python too: give `executable` to keep the run in its own program.
+
+    With `backend`, your simulator owns the physics and the time, and RobotIK plays the story and judges the
+    assertions (see `Simulation`).
 
     A failed assertion is not an error: the result says it (`passed`, `failures`). An error is a run that could not
     be played.
@@ -61,24 +69,64 @@ def run(
             take their default. A boolean is written `true` or `false`.
         backend: Your simulator, for a scenario whose physics is `backend: external`.
         executable: The path of robotik-run; None looks in the folder of ROBOTIK_BIN, then on the PATH.
-        verbose: Print what robotik-run prints: its report and its trace (what each skill and the story do).
+        verbose: Print the trace of the run (what each skill and the story do); with robotik-run, its report too.
+        view: Shows the run in 3D: an `rk.Viewer` (a window, drawn during the run) or an `rk.Offscreen`. Needs the
+            native part; not with `backend` nor `executable`.
 
     Returns:
         The result of the run.
 
     Raises:
-        ValueError: `path` is an experiment or a factory: use `Experiment`.
+        ValueError: `path` is an experiment or a factory: use `Experiment`; `view` is given with `backend` or
+            `executable`.
         RobotikError: robotik-run is not found, the scenario or an input value does not load (the message of RobotIK
             says why), or robotik-run crashed.
     """
     _refuse_experiment(path, "run() plays one scenario: use Experiment(path).run() for an experiment")
+    if view is not None and (backend is not None or executable is not None):
+        raise ValueError("a view shows a run that RobotIK simulates in this process: no backend, no executable")
     if backend is not None:
         report = Simulation(path, backend, seed=seed, inputs=inputs, executable=executable, verbose=verbose).run()
+    elif executable is None and (view is not None or _native.available()):
+        report = _play_here(path, seed, inputs, verbose, view)
     else:
         report = _host.play(path, seed=seed, inputs=inputs, executable=executable, verbose=verbose)
     if len(report) != 1:
         raise _host.RobotikError(f"{os.fspath(path)}: robotik-run played {len(report)} runs, not one")
     return report[0]
+
+
+def _play_here(
+    path: str | os.PathLike,
+    seed: int | None,
+    inputs: Mapping[str, _host.InputValue] | None,
+    verbose: bool,
+    view: _viewer._View | None,
+) -> Report:
+    """Play a scenario in this process (rk_run of librobotik-c) and read its report."""
+    lines = []
+    for name, value in (inputs or {}).items():
+        line = f"{name}={_host.text(value)}"
+        if "\n" in line:
+            raise ValueError(f"input {name!r}: a name or a value on one line")
+        lines.append(line)
+    library = _native.library()
+    maker, _kept = _viewer.maker_of(view)
+    stepped = _native.STEPPED(lambda now, _user: view._follow(now)) if view is not None else _native.STEPPED()
+    if verbose:
+        sys.stdout.flush()
+    try:
+        text = library.rk_run(os.fspath(path).encode(), -1 if seed is None else int(seed),
+                              "\n".join(lines).encode(), None, _native.plugins_folder(), int(verbose), maker,
+                              stepped, None)
+    finally:
+        # The run and the scene of the view are closed: the view waits for the next object.
+        _viewer.abandon(view)
+    if text is None:
+        message = _native.error()
+        error = _host.ConstraintError if _host.CONSTRAINT_MESSAGE in message else _host.RobotikError
+        raise error(message if os.fspath(path) in message else f"{os.fspath(path)}: {message}")
+    return Report.from_json(json.loads(text))
 
 
 class Experiment:

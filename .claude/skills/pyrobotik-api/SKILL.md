@@ -24,7 +24,7 @@ it exists.
 | Level | Module | Who | Talks to |
 |-------|--------|-----|----------|
 | facade | `pyrobotik` (`run`, `Experiment`, `Simulation`, `Backend`, `Snapshot`, `Result`, `Report`, `Check`, `Robot`, `Mission`, `rl`, `Viewer`, `Offscreen`) | everyone | the levels below |
-| process | `_host.py` (find `robotik-run`, call it with `--report`) | private | `robotik-run` command line + JSON report |
+| process | `_host.py` (find `robotik-run`, call it with `--report`) | private | `robotik-run` command line + JSON report; `run()` uses it only without the native part or with `executable=` (else `rk_run`, same JSON) |
 | protocol | `pyrobotik.external` (`Session`, `Pose`, `Sentence`, `Run`, `Answer`, `Actor`) | bridge authors needing each step | `robotik-run --external` (JSON-RPC 2.0, RobotIK doc/reference/external-simulator.md) |
 | native | `_robot.py`, `_mission.py`, `rl.py`, `_viewer.py` over `_native.py` (ctypes) | private loader; users import the facade | `librobotik-c.so` of RobotIK: `src/capi/robotik_c.h`, a C API (`rk_*`) over librobotik-rt/core/simulation; `librobotik-viewer-c.so` (`robotik_viewer_c.h`, `rkv_*`) for the view, loaded only when a view is opened |
 

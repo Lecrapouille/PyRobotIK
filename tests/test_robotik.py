@@ -24,6 +24,17 @@ def test_run_plays_a_scenario(plugins):
     assert any(check.name == "(< reach.error 0.02)" and check.passed for check in result.checks)
 
 
+def test_run_in_this_process_is_the_run_of_robotik_run(plugins, robotik_bin):
+    # The same seed and inputs give the same verdicts, checks and metrics in both ways.
+    scenario = plugins / "Reception/scenarios/check_in.scenario.yaml"
+    choice = {"seed": 4, "inputs": {"host": "Durand", "arrival": 600}}
+    here = rk.run(scenario, **choice)
+    there = rk.run(scenario, executable=robotik_bin / "robotik-run", **choice)
+    assert (here.passed, here.seed, here.outcome, here.inputs) == (there.passed, there.seed, there.outcome, there.inputs)
+    assert [(c.name, c.passed) for c in here.checks] == [(c.name, c.passed) for c in there.checks]
+    assert here.time == there.time and here.metrics == there.metrics
+
+
 def test_run_gives_the_inputs(plugins):
     result = rk.run(plugins / "Reception/scenarios/check_in.scenario.yaml", inputs={"host": "Durand", "arrival": 600})
     assert result.inputs["host"] == "Durand" and result.inputs["arrival"] == "600" and result.passed

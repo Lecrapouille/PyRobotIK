@@ -8,14 +8,14 @@ Think of a driving test. The examiner does not drive: they set the route, watch,
 
 [RobotIK](https://github.com/Lecrapouille/Robotik) is a C++ library and a set of programs. It simulates the robot (with the MuJoCo physics engine), runs its mission (skills, behavior trees, a planner), moves the people of the story, and judges the assertions. Its files are YAML: a **world** says what exists, a **scenario** says what happens and what is judged, an **experiment** lists the runs to compare ([Worlds, scenarios and experiments](https://github.com/Lecrapouille/Robotik/blob/master/doc/concepts/02-worlds-scenarios-experiments.md) in RobotIK).
 
-PyRobotIK reaches RobotIK in two ways. Its **native part**, the C interface of RobotIK (`librobotik-c.so`, `src/capi/robotik_c.h` in RobotIK), runs RobotIK inside your Python program: `Robot`, `Mission` and `rl`. Its **process part** starts the programs of RobotIK and reads their reports: `run`, `Experiment`, `Simulation`. PyRobotIK adds no robotics of its own: the physics, the kinematics, the planner and the judge are those of RobotIK. A scenario played from Python, from the command line (`robotik-run`) or in the 3D window (`robotik-sim`) is the same run.
+PyRobotIK reaches RobotIK in two ways. Its **native part**, the C interface of RobotIK (`librobotik-c.so`, `src/capi/robotik_c.h` in RobotIK), runs RobotIK inside your Python program: `Robot`, `Mission`, `rl` and `run`. Its **process part** starts the programs of RobotIK and reads their reports: `Experiment` of an experiment file, `Simulation`, and `run` when the native part is not built. PyRobotIK adds no robotics of its own: the physics, the kinematics, the planner and the judge are those of RobotIK. A scenario played from Python, from the command line (`robotik-run`) or in the 3D window (`robotik-sim`) is the same run.
 
 ```mermaid
 flowchart LR
     you["Your Python program"]
     subgraph pyrobotik["PyRobotIK"]
-        native["Robot, Mission, rl"]
-        run["run(), Experiment"]
+        native["Robot, Mission, rl, run()"]
+        run["Experiment"]
         sim["Simulation + your Backend"]
         session["external.Session"]
     end
@@ -37,7 +37,7 @@ flowchart LR
 
 With the native part, RobotIK runs in your process, and the simulation advances only when you call `step` or `run`. Between two steps, Python reads and changes anything: a joint, a pose, the value of a condition, the goal of the planner. This is the way to write a controller, to explore kinematics, to follow a mission, and to train a policy, where a step must cost microseconds. `rl.VectorEnv` steps many copies of a scenario in the C++ threads of RobotIK, with one call from Python per step.
 
-With the process part, a program of RobotIK plays the whole scenario. `rk.run` and `rk.Experiment` start `robotik-run`, wait for the end, and read its JSON report: a crash of the C++ stops `robotik-run`, not your Python program. This is the way to test: one line per run, a report you can save and compare. `rk.run(..., backend=...)` and `rk.Simulation` start `robotik-run --external`, to play a scenario in your own simulator, where your simulator owns the physics and the time. [Another simulator](02-another-simulator.md) explains this case.
+`rk.run` plays the whole scenario in one call. With the native part, it runs in your process with the loop of `robotik-run` (`playRun` in RobotIK), and gives the same result: no other program, no temporary file. With the process part, a program of RobotIK plays the whole scenario. `rk.Experiment` of an experiment file, and `rk.run(..., executable=...)`, start `robotik-run`, wait for the end, and read its JSON report: a crash of the C++ stops `robotik-run`, not your Python program. This is the way to test: one line per run, a report you can save and compare. `rk.run(..., backend=...)` and `rk.Simulation` start `robotik-run --external`, to play a scenario in your own simulator, where your simulator owns the physics and the time. [Another simulator](02-another-simulator.md) explains this case.
 
 ## 📐 Levels
 

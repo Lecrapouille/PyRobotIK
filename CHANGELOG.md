@@ -8,6 +8,7 @@
 - `picture(width, height)` on `Robot`, `Mission` and `rl.VectorEnv`: a numpy array (height, width, 3) of uint8.
 - `rl.Environment(render_mode="human" | "rgb_array", render_size=(w, h))` and `render()`, as Gymnasium asks.
 - `Mission.time` reads the clock of the simulation.
+- `rk.run` plays the scenario in the Python process when the native part is built (`rk_run` of RobotIK, the loop of robotik-run): no subprocess, no temporary file. `executable=` still plays it with robotik-run. `rk.run(view=...)` shows the run in 3D. An `Experiment` of a scenario with seeds and inputs runs its runs in the process too; an experiment file stays a robotik-run subprocess.
 - Guide: Watch a robot in 3D.
 
 ### Removed
