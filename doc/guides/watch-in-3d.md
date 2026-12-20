@@ -24,7 +24,7 @@ The mission draws the window by itself after its steps, in `run` and `achieve` t
 
 `rk.Robot(model, view=window)` and `rk.rl.VectorEnv(path, count, view=window)` take a view the same way. A `VectorEnv` shows its copy 0, or a grid of copies ([below](#-watch-the-copies-learn)).
 
-Step the object in the thread that opened the window. Close the object before the window: the `with` blocks above do it in the right order. When the user closes the window, the simulation goes on without it, and `window.is_open` becomes False.
+Step the object in the thread that opened the window. Close the object before the window: the `with` blocks above do it in the right order. When the user closes the window, it goes from the screen, and the next step raises `KeyboardInterrupt`, as Ctrl+C does: the program stops. A `rk.Plot` does the same when the user closes its figure. To go on without the window, catch `KeyboardInterrupt`: `window.is_open` is then False, and the steps do not wait any more.
 
 ## ✏ Draw the path of the tool
 

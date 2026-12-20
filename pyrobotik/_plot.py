@@ -316,10 +316,16 @@ class Plot(_viewer._Watch):
             if tile.scene is None or tile.scene.value != scene or now < self._now:
                 tile.watch(c_void_p(scene))
         self._now = float(now)
+        if not self.is_open:
+            if not self._closed:
+                self._interrupt()  # the user closed the figure
+            return
         self._read()
         self._wait(now)
         if self._due():
             self.draw(now)
+        if not self.is_open and not self._closed:
+            self._interrupt()
 
     def _picture(self, now: float, width: int, height: int) -> Any:
         if width <= 0 or height <= 0:

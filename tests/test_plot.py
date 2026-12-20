@@ -69,6 +69,38 @@ def test_run_draws_its_scene_during_the_run(plugins):
         assert plot._tiles[0].scene is None
 
 
+def close_by_user(plot: rk.Plot) -> None:
+    """Do what the user does when they close the window of the figure (Agg has no window: pretend it has one)."""
+    plot._window = True
+    plot._plt.close(plot._figure)
+
+
+def test_a_figure_closed_by_the_user_stops_the_run(plugins):
+    with rk.Plot() as plot:
+        follow = plot._follow
+
+        def closed_at_one_second(now, scene=None):
+            follow(now, scene)
+            if now >= 1.0:
+                close_by_user(plot)
+
+        plot._follow = closed_at_one_second
+        with pytest.raises(KeyboardInterrupt, match="closed the Plot"):
+            rk.run(plugins / "Reception/scenarios/check_in.scenario.yaml", seed=3, view=plot)
+        assert 1.0 <= plot._now < 1.1   # the run stopped at the next step, not at its end
+
+
+def test_a_mission_goes_on_without_a_figure_closed_by_the_user(plugins):
+    with rk.Plot() as plot:
+        with rk.Mission.load(plugins / "HelloWorld/scenarios/hello.scenario.yaml", view=plot) as mission:
+            mission.step(count=2)
+            close_by_user(plot)
+            with pytest.raises(KeyboardInterrupt):
+                mission.step(count=5)
+            mission.step(count=5)   # caught: the steps go on without the figure, once
+            assert not plot.is_open
+
+
 def test_a_grid_shows_the_first_copies(plugins):
     with rk.Plot(grid=(2, 2)) as plot:
         with rk.rl.VectorEnv(plugins / "HelloWorld/scenarios/hello.scenario.yaml", count=6, max_steps=20,

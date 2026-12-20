@@ -62,6 +62,7 @@ class _Watch:
         self._last_draw = 0.0
         self._start: tuple[float, float] | None = None
         self._last_now = 0.0
+        self._interrupted = False
 
     def _maker(self, cameras: bool = False) -> Any:
         """The maker for an `rk_*_open` call and the struct to keep while the call runs; (None, None): RobotIK opens
@@ -96,6 +97,12 @@ class _Watch:
         ahead = self._start[1] + (now - self._start[0]) / self.speed - wall
         if ahead > 0.0:
             time.sleep(ahead)
+
+    def _interrupt(self) -> None:
+        """The user closed the view: stop the program as Ctrl+C does, once. Steps after it go on without the view."""
+        if not self._interrupted:
+            self._interrupted = True
+            raise KeyboardInterrupt(f"the user closed the {type(self).__name__}")
 
     def _due(self) -> bool:
         """True when the last picture is older than one frame."""
@@ -234,7 +241,8 @@ class Window(_View):
                 print(mission.run().passed)
 
     Open the window before the object, and step the object in the thread that opened it. When the user closes
-    the window, the simulation goes on without it: `is_open` is then False.
+    the window, it goes from the screen and the next step raises KeyboardInterrupt, as Ctrl+C does: the program
+    stops. To go on without the window, catch it: `is_open` is then False and the steps do not wait any more.
 
     Args:
         title: The title of the window.
@@ -283,9 +291,12 @@ class Window(_View):
             self._last_draw = time.monotonic()
 
     def _follow(self, now: float, scene: Any = None) -> None:
-        self._wait(now)
-        if self._due():
-            self.draw(now)
+        if self.is_open:
+            self._wait(now)
+            if self._due():
+                self.draw(now)
+        if self._pointer is not None and not self.is_open:
+            self._interrupt()
 
     def __repr__(self) -> str:
         return f"Window(open={self.is_open})"

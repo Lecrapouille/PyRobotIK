@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 BUILD_FILE = HERE / "_robotik_build.json"
 DATA_VARIABLE = "ROBOTIK_DATA"
 #: The version of robotik_c.h this module was written for (RK_API_VERSION).
-API_VERSION = 4
+API_VERSION = 5
 #: rk_status of robotik_c.h.
 ERROR, OK, UNHEALTHY = -1, 0, 1
 
@@ -47,7 +47,7 @@ class ViewMaker(ctypes.Structure):
 _MAKER = POINTER(ViewMaker)
 
 #: rk_stepped of robotik_c.h: called by rk_run after each step with the clock and the scene of the scenario.
-STEPPED = ctypes.CFUNCTYPE(None, c_double, c_void_p, c_void_p)
+STEPPED = ctypes.CFUNCTYPE(c_int, c_double, c_void_p, c_void_p)
 
 _DOUBLES = POINTER(c_double)
 _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {

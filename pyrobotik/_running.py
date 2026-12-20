@@ -16,6 +16,7 @@ import sys
 from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 from . import _host, _native, _viewer
 from ._report import Report, Result
@@ -120,8 +121,19 @@ def _play_here(
         lines.append(line)
     library = _native.library()
     maker, _kept, eyes = _viewer.eyes_maker(view, cameras)
-    stepped = (_native.STEPPED(lambda now, scene, _user: view._follow(now, scene)) if view is not None
-               else _native.STEPPED())
+    # An exception of the view (KeyboardInterrupt: the user closed it) cannot cross the C++ of rk_run: keep it, stop
+    # the run, and raise it when rk_run returns.
+    raised: list[BaseException] = []
+
+    def follow(now: float, scene: Any, _user: Any) -> int:
+        try:
+            view._follow(now, scene)  # type: ignore[union-attr]
+        except BaseException as error:  # noqa: BLE001
+            raised.append(error)
+            return 1
+        return 0
+
+    stepped = _native.STEPPED(follow) if view is not None else _native.STEPPED()
     if verbose:
         sys.stdout.flush()
     try:
@@ -133,6 +145,8 @@ def _play_here(
         _viewer.abandon(view)
         if eyes is not None:
             eyes.close()
+    if raised:
+        raise raised[0]
     if text is None:
         message = _native.error()
         error = _host.ConstraintError if _host.CONSTRAINT_MESSAGE in message else _host.RobotikError
