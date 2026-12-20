@@ -127,5 +127,4 @@ Without a screen, set `MPLBACKEND=Agg`: the plot opens no window, and `picture(w
 
 - One view at a time in a script. A grid shows the first copies of a `VectorEnv`, not copies chosen by their index, and its tiles have no text (no number, no return).
 - No window in the web page of RobotIK, and `Offscreen` works on Linux only.
-- A `Window` waits for the refresh of the screen. Under Wayland, a window that the desktop does not show (another workspace, a locked screen) can then stop the steps. Show the window, or set `__GL_SYNC_TO_VBLANK=0` (NVIDIA) or `vblank_mode=0` (Mesa) before you start Python.
 - A `Plot` draws at most 25 pictures a second, and a grid of 16 copies is slow: matplotlib draws on the CPU.

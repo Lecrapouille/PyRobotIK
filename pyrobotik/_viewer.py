@@ -273,7 +273,7 @@ class Window(_View):
         return self._pointer is not None and bool(_native.viewer_library().rkv_is_open(self._pointer))
 
     def draw(self, now: float) -> None:
-        """Draw the window now, whatever the time since the last picture; waits for the refresh of the screen.
+        """Draw the window now, whatever the time since the last picture. It does not wait for the screen.
 
         Args:
             now: The clock of the object drawn (s): the people of a story play their clips for the time it moved.
