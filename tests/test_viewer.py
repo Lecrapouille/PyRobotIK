@@ -89,7 +89,7 @@ def test_a_view_does_not_change_the_run(offscreen, plugins):
 
 def test_run_draws_its_view_during_the_run(offscreen, plugins):
     drawn = []
-    offscreen._follow = drawn.append
+    offscreen._follow = lambda now, scene=None: drawn.append(now)
     result = rk.run(plugins / "HelloWorld/scenarios/reach.scenario.yaml", seed=3, view=offscreen)
     assert result.passed and drawn and drawn[-1] > drawn[0]
     with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=offscreen) as robot:

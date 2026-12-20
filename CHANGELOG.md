@@ -8,6 +8,7 @@
 
 ### Added
 
+- `pyrobotik.Plot`: a simple 3D view drawn by matplotlib, given as `view=` like a `Window` to a `Robot`, a `Mission`, a `rl.VectorEnv` (with a `grid`) or `rk.run`, with the same arguments (`speed`, `trail`, `mark`). It draws the links of the robots, the boxes and bins, and the people; no OpenGL is needed, and with the backend Agg it gives pictures without a screen. Extra `plot` (matplotlib). It reads the scene of the object through the C interface of RobotIK version 2 (`rk_scene_bodies`, `rk_scene_poses`): build RobotIK again, then `python3 bindings/build.py`. `examples/01`, `02`, `03` and `05` take `--plot`.
 - `pyrobotik.Window`: a window of RobotIK that shows a `Robot`, a `Mission` or the copy 0 of a `rl.VectorEnv`, given as `view=` when the object opens. It draws itself after the steps, at most 60 times a second; `speed` paces the steps on the wall clock. `pyrobotik.Offscreen`: the same view without a screen (EGL). The view only watches by default (`cameras=False`): the run is the same with and without it.
 - `picture(width, height)` on `Robot`, `Mission` and `rl.VectorEnv`: a numpy array (height, width, 3) of uint8.
 - `rl.Environment(render_mode="human" | "rgb_array", render_size=(w, h))` and `render()`, as Gymnasium asks.

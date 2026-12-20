@@ -6,9 +6,10 @@
 
 """Drive a simulated 6-axis arm: move its joints, read where its tool is, ask which joint values reach a point.
 
-Usage: python3 examples/01_drive_robot.py [--gui]
+Usage: python3 examples/01_drive_robot.py [--gui | --plot]
 (needs `pip install -e .` and the native part: python3 bindings/build.py). --gui shows the arm in a window of
-RobotIK, in real time, with the path of its tool and the point it must reach.
+RobotIK, in real time, with the path of its tool and the point it must reach; --plot shows the same with matplotlib
+(pip install matplotlib): the links as lines, no OpenGL needed.
 
 Units: every number is in SI units, as in RobotIK: metres, radians, seconds. Python has no unit types (no
 std::chrono): a duration is a float in seconds, an angle a float in radians; the docstrings say which.
@@ -19,8 +20,8 @@ import argparse
 import pyrobotik as rk
 
 
-def main(view: rk.Window | None) -> None:
-    """Drive the arm; `view` is the window that shows it, or None."""
+def main(view: rk.Window | rk.Plot | None) -> None:
+    """Drive the arm; `view` shows it, or None."""
     # 1. Load a robot. The name is a model of RobotIK: the pack robotik.robots.generic.arm6, its robot robot_6axis
     #    (an URDF file). RobotIK builds the arm and its physics (MuJoCo) inside this Python process. The clock of
     #    the simulation is at 0 s and does not move until you step it.
@@ -60,13 +61,17 @@ def main(view: rk.Window | None) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--gui", action="store_true", help="show the arm in a window, in real time")
+    shown = parser.add_mutually_exclusive_group()
+    shown.add_argument("--gui", action="store_true", help="show the arm in a window of RobotIK, in real time")
+    shown.add_argument("--plot", action="store_true", help="the same, drawn simply by matplotlib (no OpenGL)")
     options = parser.parse_args()
-    if options.gui:
-        # A window of RobotIK, opened before the robot: the robot loads its 3D models into it, so the window must
-        # outlive it (the robot closes at the end of main, the window after). speed=1.0 makes the steps wait for the
-        # wall clock; trail="tool0" draws the path of the tool.
-        with rk.Window("A 6-axis arm", speed=1.0, trail="tool0") as window:
-            main(window)
-    else:
+    # Both views take the same arguments: rk.Window draws the meshes with OpenGL, rk.Plot the bodies with matplotlib.
+    View = rk.Window if options.gui else rk.Plot if options.plot else None
+    if View is None:
         main(None)
+    else:
+        # The view is opened before the robot (the robot loads its 3D models into a window) and outlives it: the
+        # robot closes at the end of main, the view after. speed=1.0 makes the steps wait for the wall clock;
+        # trail="tool0" draws the path of the tool.
+        with View("A 6-axis arm", speed=1.0, trail="tool0") as view:
+            main(view)

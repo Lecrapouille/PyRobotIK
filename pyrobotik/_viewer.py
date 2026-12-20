@@ -6,7 +6,7 @@
 # See LICENSING.md for details.
 
 """The 3D view of RobotIK: a window (`Window`) or pictures without a screen (`Offscreen`). Private module, public
-names.
+names. `Plot` (module _plot) is a view drawn by matplotlib, on the same protocol (`_Watch`).
 
 A view is given when a `Robot`, a `Mission` or a learning environment is opened (`view=`): the robots load their
 meshes into it, so it cannot be added later. RobotIK draws the scene itself (librobotik-viewer-c.so, the only part
@@ -34,17 +34,94 @@ FRAMES_PER_SECOND = 60.0
 TRAIL_POINTS = 2000
 
 
-class _View:
-    """What `Window` and `Offscreen` share: the handle, the maker given to RobotIK, and the object drawn."""
+class _Watch:
+    """What every view gives the objects it shows (`Robot`, `Mission`, `rl.VectorEnv`, `run`): the protocol of
+    `view=`. Private: `Window`, `Offscreen` and `Plot` are its views.
 
-    def __init__(self, handle: int | None, what: str, grid: tuple[int, int], trail: str | None, trail_points: int):
-        if not handle:
-            raise RobotikError(f"{what}: {_native.viewer_error()}")
+    The object opens with `maker_of(view)`, then calls `adopt(view, self)`, `view._follow(now)` after its steps
+    (each step when `view._live`), and `view._detach(self)` before it closes.
+    """
+
+    #: True: the object calls `_follow` after each step, not after a batch of steps (a view that shows the motion).
+    _live = False
+    #: The most pictures per second the view draws by itself.
+    _frames_per_second = FRAMES_PER_SECOND
+
+    def __init__(self, grid: tuple[int, int], speed: float | None = None):
+        if speed is not None and not speed > 0.0:
+            raise ValueError("speed must be positive, or None for no wait")
         #: The tiles across and down: (1, 1) shows one object.
         self.grid = grid
-        self._pointer: c_void_p | None = c_void_p(handle)
+        #: How many times as fast as the wall clock the simulation goes; None: as fast as it can.
+        self.speed = speed
         self._owner: object | None = None
         self._last_draw = 0.0
+        self._start: tuple[float, float] | None = None
+        self._last_now = 0.0
+
+    def _maker(self) -> Any:
+        """The maker for an `rk_*_open` call and the struct to keep while the call runs; (None, None): RobotIK opens
+        the object without a view of its own."""
+        return None, None
+
+    def _adopt(self, owner: object) -> None:
+        """`owner` was opened with this view."""
+        self._owner = owner
+
+    def _abandon(self) -> None:
+        """The object opened with this view failed to open, or a run ended: the view waits for the next object."""
+        self._owner = None
+
+    def _detach(self, owner: object) -> None:
+        """`owner` is about to be closed: the view draws nothing until the next object is opened with it."""
+        if self._owner is owner:
+            self._abandon()
+
+    def _follow(self, now: float, scene: Any = None) -> None:
+        """Called after the steps of the owner with its clock (s), and by `run` with the scene of the run."""
+
+    def _wait(self, now: float) -> None:
+        """With a `speed`, wait until the wall clock catches up with the simulation."""
+        if self.speed is None:
+            return
+        # A clock that went back since the last step (a reset, a new object) starts the count again.
+        wall = time.monotonic()
+        if self._start is None or now < self._last_now:
+            self._start = (now, wall)
+        self._last_now = now
+        ahead = self._start[1] + (now - self._start[0]) / self.speed - wall
+        if ahead > 0.0:
+            time.sleep(ahead)
+
+    def _due(self) -> bool:
+        """True when the last picture is older than one frame."""
+        return time.monotonic() - self._last_draw >= 1.0 / self._frames_per_second
+
+    def _picture(self, now: float, width: int, height: int) -> Any:
+        raise RobotikError(f"{type(self).__name__} gives no picture")
+
+    def close(self) -> None:
+        """Close the view. Close the objects it shows first. A `with` block calls it."""
+
+    def __enter__(self) -> Any:
+        return self
+
+    def __exit__(self, *_exception: object) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        self.close()
+
+
+class _View(_Watch):
+    """What `Window` and `Offscreen` share: the handle, the maker given to RobotIK, and the object drawn."""
+
+    def __init__(self, handle: int | None, what: str, grid: tuple[int, int], trail: str | None, trail_points: int,
+                 speed: float | None = None):
+        if not handle:
+            raise RobotikError(f"{what}: {_native.viewer_error()}")
+        super().__init__(grid, speed)
+        self._pointer: c_void_p | None = c_void_p(handle)
         if trail is not None or trail_points != TRAIL_POINTS:
             self.set_trail(trail, trail_points)
 
@@ -99,14 +176,10 @@ class _View:
         maker = _native.viewer_library().rkv_maker(self._handle())
         return byref(maker), maker
 
-    def _detach(self, owner: object) -> None:
-        """`owner` is about to be closed: the view draws nothing until the next object is opened with it."""
-        if self._owner is owner and self._pointer is not None:
+    def _abandon(self) -> None:
+        if getattr(self, "_pointer", None) is not None:
             _native.viewer_library().rkv_detach(self._pointer)
-            self._owner = None
-
-    def _follow(self, now: float) -> None:
-        """Called after each step of the owner: a window draws, at most FRAMES_PER_SECOND times a second."""
+        self._owner = None
 
     def _picture(self, now: float, width: int, height: int) -> Any:
         """A picture of the view: a numpy array (height, width, 3) of uint8, or bytes when numpy is missing."""
@@ -127,15 +200,6 @@ class _View:
         if getattr(self, "_pointer", None) is not None:
             _native.viewer_library().rkv_close(self._pointer)
             self._pointer = None
-
-    def __enter__(self) -> Any:
-        return self
-
-    def __exit__(self, *_exception: object) -> None:
-        self.close()
-
-    def __del__(self) -> None:
-        self.close()
 
 
 class Window(_View):
@@ -179,6 +243,8 @@ class Window(_View):
         RobotikError: No screen, no OpenGL 4.5, or the view part of RobotIK is not built.
     """
 
+    _live = True
+
     def __init__(self, title: str = "RobotIK", width: int = 1280, height: int = 720, *, cameras: bool = False,
                  speed: float | None = None, grid: tuple[int, int] = (1, 1), trail: str | None = None,
                  trail_points: int = TRAIL_POINTS):
@@ -189,11 +255,7 @@ class Window(_View):
         columns, rows = _grid(grid)
         handle = _native.viewer_library().rkv_window_open(title.encode(), int(width), int(height), int(cameras),
                                                           columns, rows)
-        super().__init__(handle, "Window", (columns, rows), trail, trail_points)
-        #: How many times as fast as the wall clock the simulation goes; None: as fast as it can.
-        self.speed = speed
-        self._start: tuple[float, float] | None = None
-        self._last_now = 0.0
+        super().__init__(handle, "Window", (columns, rows), trail, trail_points, speed)
 
     @property
     def is_open(self) -> bool:
@@ -210,18 +272,9 @@ class Window(_View):
             _native.viewer_library().rkv_draw(self._handle(), float(now))
             self._last_draw = time.monotonic()
 
-    def _follow(self, now: float) -> None:
-        if self.speed is not None:
-            # Wait until the wall clock catches up with the simulation. A clock that went back since the last
-            # step (a reset, a new object) starts the count again.
-            wall = time.monotonic()
-            if self._start is None or now < self._last_now:
-                self._start = (now, wall)
-            self._last_now = now
-            ahead = self._start[1] + (now - self._start[0]) / self.speed - wall
-            if ahead > 0.0:
-                time.sleep(ahead)
-        if time.monotonic() - self._last_draw >= 1.0 / FRAMES_PER_SECOND:
+    def _follow(self, now: float, scene: Any = None) -> None:
+        self._wait(now)
+        if self._due():
             self.draw(now)
 
     def __repr__(self) -> str:
@@ -272,7 +325,7 @@ def _grid(grid: tuple[int, int]) -> tuple[int, int]:
     return columns, rows
 
 
-def maker_of(view: _View | None, *, tiles: bool = False) -> Any:
+def maker_of(view: _Watch | None, *, tiles: bool = False) -> Any:
     """The rk_view_maker pointer to give to an rk_*_open call (None for no view), and the struct to keep alive.
 
     Args:
@@ -280,35 +333,40 @@ def maker_of(view: _View | None, *, tiles: bool = False) -> Any:
     """
     if view is None:
         return None, None
-    if not isinstance(view, _View):
-        raise TypeError(f"view must be an rk.Window or an rk.Offscreen, not {type(view).__name__}")
+    if not isinstance(view, _Watch):
+        raise TypeError(f"view must be an rk.Window, an rk.Offscreen or an rk.Plot, not {type(view).__name__}")
     if not tiles and view.grid != (1, 1):
         raise ValueError(f"a grid {view.grid} shows the copies of an rl.VectorEnv: give this object a view of one tile")
     return view._maker()
 
 
-def count_tiles(view: _View | None) -> int:
+def count_tiles(view: _Watch | None) -> int:
     """How many copies a view shows: 0 without a view."""
     return 0 if view is None else view.grid[0] * view.grid[1]
 
 
-def abandon(view: _View | None) -> None:
-    """An rk_*_open call with the maker of `view` failed: the view it may have made went with the object."""
-    if view is not None and view._pointer is not None:
-        _native.viewer_library().rkv_detach(view._pointer)
-        view._owner = None
+def abandon(view: _Watch | None) -> None:
+    """An rk_*_open call with the maker of `view` failed, or a run ended: the view it may have made went with the
+    object."""
+    if view is not None:
+        view._abandon()
 
 
-def adopt(view: _View | None, owner: object) -> None:
+def adopt(view: _Watch | None, owner: object) -> None:
     """`owner` was opened with the maker of `view`: it owns the view drawn, and detaches it when it closes."""
     if view is not None:
-        view._owner = owner
+        view._adopt(owner)
 
 
-def picture_of(view: _View | None, now: float, width: int, height: int) -> Any:
+def live(view: _Watch | None) -> bool:
+    """True when the object calls `view._follow` after each step: the view shows the motion."""
+    return view is not None and view._live
+
+
+def picture_of(view: _Watch | None, now: float, width: int, height: int) -> Any:
     """The picture of the view of an object, or RobotikError when it was opened without one."""
     if view is None:
-        raise RobotikError("no view: open the object with view=rk.Offscreen() or view=rk.Window(...)")
+        raise RobotikError("no view: open the object with view=rk.Offscreen(), rk.Window(...) or rk.Plot(...)")
     return view._picture(now, width, height)
 
 

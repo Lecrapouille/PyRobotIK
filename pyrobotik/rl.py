@@ -119,7 +119,7 @@ class VectorEnv:
         control_period: float = 0.05,
         physics_step: float = 0.01,
         max_steps: int = 200,
-        view: _viewer._View | None = None,
+        view: _viewer._Watch | None = None,
     ):
         np = _numpy()
         library = _native.library()
@@ -137,7 +137,6 @@ class VectorEnv:
             raise RobotikError(f"VectorEnv({os.fspath(path)!r}): {_native.error()}")
         self._pointer: c_void_p | None = c_void_p(handle)
         self._view = view
-        _viewer.adopt(view, self)
         self._control_period = float(control_period)
         #: The time drawn for copy 0: one control period per step. The pool has no clock of its own.
         self._clock = 0.0
@@ -171,11 +170,20 @@ class VectorEnv:
         self._observations = np.ctypeslib.as_array(observations, shape=(n, self.observation_size))
         self._rewards = np.ctypeslib.as_array(rewards_buffer, shape=(n,))
         self._ends = np.ctypeslib.as_array(ends, shape=(n,))
+        # Last: a view that reads the scenes of the copies needs their number.
+        _viewer.adopt(view, self)
 
     def _handle(self) -> c_void_p:
         if self._pointer is None:
             raise RobotikError("the environment is closed")
         return self._pointer
+
+    def _scenes(self) -> list[c_void_p]:
+        """The scenes (rk_scene) of the copies a view shows, from copy 0: as many as its grid has tiles."""
+        library = _native.library()
+        shown = min(_viewer.count_tiles(self._view), self.num_envs)
+        return [c_void_p(_native.check_pointer(library.rk_pool_scene(self._handle(), i), "scene"))
+                for i in range(shown)]
 
     @property
     def action_space(self) -> Any:
@@ -315,7 +323,7 @@ class Environment(_Base):  # type: ignore[misc,valid-type]
         #: The render mode of Gymnasium, given at construction.
         self.render_mode = render_mode
         self._render_size = render_size
-        self._view: _viewer._View | None = None
+        self._view: _viewer._Watch | None = None
         if render_mode == "human":
             self._view = _viewer.Window(Path(os.fspath(path)).name.split(".")[0])
         elif render_mode == "rgb_array":

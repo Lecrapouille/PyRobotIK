@@ -98,6 +98,22 @@ By default, a view only watches (`cameras=False`): the cameras of the robots get
 
 `rk.Window(..., cameras=True)` gives the robot cameras their pictures, as robotik-sim does. The run can then differ from a run without a view, because the perception sees real pictures.
 
+## 📈 Draw it with matplotlib
+
+`rk.Plot` is a simpler view, drawn by matplotlib. It needs no OpenGL: a laptop without a graphics card, a notebook, a machine over SSH. Install matplotlib (`pip install matplotlib`), then give the plot as `view=` where you gave a window. It takes the same arguments:
+
+```python
+with rk.Plot("A 6-axis arm", speed=1.0, trail="tool0") as plot:
+    with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=plot) as robot:
+        robot.joints.targets = [0, 0.5, 0, 1, 0, 0]
+        robot.run(2)
+        plot.mark((0.4, 0, 0.5))
+```
+
+The plot draws the links of each robot as a line, the boxes and bins as their edges, and each person as a stick with its name. It works for `rk.run` too, and a `grid` gives one 3D axes per copy of a `VectorEnv`. It does not draw the meshes, nor what the cameras of the robots see. The scripts 01, 02, 03 and 05 of `examples/` take `--plot` for this view and `--gui` for the window.
+
+Without a screen, set `MPLBACKEND=Agg`: the plot opens no window, and `picture(width, height)` gives its pictures, without a GPU.
+
 ## 🐞 Errors
 
 | Message | What to do |
@@ -111,3 +127,5 @@ By default, a view only watches (`cameras=False`): the cameras of the robots get
 
 - One view at a time in a script. A grid shows the first copies of a `VectorEnv`, not copies chosen by their index, and its tiles have no text (no number, no return).
 - No window in the web page of RobotIK, and `Offscreen` works on Linux only.
+- A `Window` waits for the refresh of the screen. Under Wayland, a window that the desktop does not show (another workspace, a locked screen) can then stop the steps. Show the window, or set `__GL_SYNC_TO_VBLANK=0` (NVIDIA) or `vblank_mode=0` (Mesa) before you start Python.
+- A `Plot` draws at most 25 pictures a second, and a grid of 16 copies is slow: matplotlib draws on the CPU.

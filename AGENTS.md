@@ -35,6 +35,7 @@ pyrobotik/_robot.py     Robot, Joints, Joint, RobotView (private module, public 
 pyrobotik/_mission.py   Mission (private module, public names)
 pyrobotik/rl.py         VectorEnv, Environment (public module, needs numpy)
 pyrobotik/_viewer.py    Window, Offscreen: the 3D view given as view= (private module, public names)
+pyrobotik/_plot.py      Plot: the view drawn by matplotlib from rk_scene_* (private module, public name)
 bindings/build.py       make robotik-c robotik-viewer-c in RobotIK, record its build (pyrobotik/_robotik_build.json)
 tests/                  pytest; integration tests need a RobotIK build
 examples/               runnable scripts, one per use

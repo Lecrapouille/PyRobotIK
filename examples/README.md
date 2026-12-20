@@ -2,7 +2,7 @@
 
 # Examples
 
-One runnable script per task, numbered from the simplest to the most advanced. Read them as short tutorials: the comments explain each step. The scripts 01, 02, 03 and 05 print their results; with `--gui`, they also show the robot in a window of RobotIK, in real time. The window only watches: the results are the same.
+One runnable script per task, numbered from the simplest to the most advanced. Read them as short tutorials: the comments explain each step. The scripts 01, 02, 03 and 05 print their results. With `--gui`, they also show the robot in a window of RobotIK, in real time; with `--plot`, a simpler view drawn by matplotlib, without OpenGL. The view only watches: the results are the same.
 
 ## Before you start
 
@@ -19,7 +19,7 @@ For reinforcement learning, install numpy:
 pip install numpy
 ```
 
-The window of `--gui` needs a screen and OpenGL 4.5; `bindings/build.py` builds it (`librobotik-viewer-c`).
+The window of `--gui` needs a screen and OpenGL 4.5; `bindings/build.py` builds it (`librobotik-viewer-c`). The view of `--plot` needs matplotlib (`pip install matplotlib`).
 
 `pip install -e .` lets the scripts `import pyrobotik` from any folder: they change nothing to `sys.path`. The scripts 01 to 05 find RobotIK and its scenarios by themselves, from the build that `bindings/build.py` linked with. All numbers are in SI units: metres, radians, seconds.
 
@@ -42,6 +42,7 @@ The window of `--gui` needs a screen and OpenGL 4.5; `bindings/build.py` builds 
 ```bash
 python3 examples/01_drive_robot.py
 python3 examples/01_drive_robot.py --gui                  # the same, with a window of RobotIK and the path of the tool
+python3 examples/01_drive_robot.py --plot                 # the same, drawn by matplotlib
 python3 examples/02_plan_mission.py --gui
 python3 examples/03_play_scenarios.py                     # writes check_in.report.json in the current folder
 python3 examples/03_play_scenarios.py --gui               # the same, the first run in a window
@@ -49,7 +50,7 @@ python3 -m pytest examples/04_test_scenarios.py -v
 python3 examples/05_rl_random_search.py --gui             # learns, then shows the arm
 ```
 
-Without a display (SSH, CI), leave `--gui` out. To take pictures without a screen, see [Watch a robot in 3D](../doc/guides/watch-in-3d.md).
+Without a display (SSH, CI), leave `--gui` and `--plot` out, or use `MPLBACKEND=Agg` with `--plot`. To take pictures without a screen, see [Watch a robot in 3D](../doc/guides/watch-in-3d.md).
 
 The scripts 06 and 07 take the paths of RobotIK files. `B` is the RobotIK build, `DESK` a test package of the RobotIK repository:
 

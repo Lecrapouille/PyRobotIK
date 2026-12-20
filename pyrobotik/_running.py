@@ -37,7 +37,7 @@ def run(
     backend: Backend | None = None,
     executable: str | os.PathLike | None = None,
     verbose: bool = False,
-    view: _viewer._View | None = None,
+    view: _viewer._Watch | None = None,
 ) -> Result:
     """Play a scenario once and return its result.
 
@@ -101,7 +101,7 @@ def _play_here(
     seed: int | None,
     inputs: Mapping[str, _host.InputValue] | None,
     verbose: bool,
-    view: _viewer._View | None,
+    view: _viewer._Watch | None,
 ) -> Report:
     """Play a scenario in this process (rk_run of librobotik-c) and read its report."""
     lines = []
@@ -112,7 +112,8 @@ def _play_here(
         lines.append(line)
     library = _native.library()
     maker, _kept = _viewer.maker_of(view)
-    stepped = _native.STEPPED(lambda now, _user: view._follow(now)) if view is not None else _native.STEPPED()
+    stepped = (_native.STEPPED(lambda now, scene, _user: view._follow(now, scene)) if view is not None
+               else _native.STEPPED())
     if verbose:
         sys.stdout.flush()
     try:

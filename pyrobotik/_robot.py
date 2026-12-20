@@ -372,7 +372,7 @@ class Robot(_Body):
     """
 
     def __init__(self, model: str | os.PathLike, *, floor: bool = False, floating_base: bool = False,
-                 view: _viewer._View | None = None):
+                 view: _viewer._Watch | None = None):
         library = _native.library()
         maker, _kept = _viewer.maker_of(view)
         handle = library.rk_robot_open(os.fspath(model).encode(), 1, int(floor), int(floating_base), maker)
@@ -411,7 +411,7 @@ class Robot(_Body):
                 its motors are then in their safe state, the steps after this one are not made, and the message
                 says why. MuJoCo never loses the robot.
         """
-        if isinstance(self._view, _viewer.Window):
+        if _viewer.live(self._view):
             # One step at a time: the window shows the robot while it moves.
             for _ in range(count):
                 self._step(dt, 1)
@@ -429,6 +429,10 @@ class Robot(_Body):
     def run(self, duration: float, dt: float = 0.01) -> None:
         """Advance the simulation by `duration` seconds, in steps of `dt`: the joints move toward their targets."""
         self.step(dt, max(1, round(duration / dt)))
+
+    def _scenes(self) -> list[c_void_p]:
+        """The scene of the robot (rk_scene), for a view that draws it itself (`Plot`)."""
+        return [c_void_p(_native.check_pointer(_native.library().rk_robot_scene(self._handle()), "scene"))]
 
     def picture(self, width: int = 640, height: int = 480) -> Any:
         """A picture of the robot from the camera of its view (RGB, top row first).

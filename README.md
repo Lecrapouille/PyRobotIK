@@ -70,7 +70,7 @@ You can set a target for each joint and read its current position.
 
 If you know the joint angles, you can calculate the tool position (forward kinematics). If you know the desired tool position, you can calculate the joint angles (inverse kinematics).
 
-[Tutorial](doc/tutorials/01-drive-a-robot.md) · [01_drive_robot.py](examples/01_drive_robot.py) (`--gui`: watch the arm move in 3D)
+[Tutorial](doc/tutorials/01-drive-a-robot.md) · [01_drive_robot.py](examples/01_drive_robot.py) (`--gui`: watch the arm move in 3D; `--plot`: the same with matplotlib)
 
 ```python
 robot.joints["joint2"].target = 0.3
@@ -81,7 +81,7 @@ print(robot.fk("tool0").position)          # where the tool is, in metres
 
 Load a scenario and give the robot a goal. The planner calculates the steps to reach the goal. During the simulation, you can ask if the cube is inside the box.
 
-[Tutorial](doc/tutorials/04-a-mission-that-plans.md) · [02_plan_mission.py](examples/02_plan_mission.py) (`--gui`: watch it in 3D)
+[Tutorial](doc/tutorials/04-a-mission-that-plans.md) · [02_plan_mission.py](examples/02_plan_mission.py) (`--gui` or `--plot`: watch it in 3D)
 
 ```python
 mission = rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
@@ -118,7 +118,7 @@ def test_check_in(seed):
 
 A policy is a rule that helps the robot choose an action from what it observes. To train a policy, you can run many copies of a scenario in parallel. RobotIK uses C++ threads to advance all copies by one step at a time.
 
-[Tutorial](doc/tutorials/05-reinforcement-learning.md) · [05_rl_random_search.py](examples/05_rl_random_search.py) (`--gui`: the result in 3D)
+[Tutorial](doc/tutorials/05-reinforcement-learning.md) · [05_rl_random_search.py](examples/05_rl_random_search.py) (`--gui` or `--plot`: the result in 3D)
 
 ```python
 env = rk.rl.VectorEnv("HelloWorld/scenarios/hello.scenario.yaml", count=128)

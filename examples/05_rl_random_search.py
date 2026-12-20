@@ -10,9 +10,10 @@ Each copy tries one candidate: a target for every joint, kept for the whole epis
 distance between the tool and the base of the robot, at each step. The best candidate of a generation is the
 centre of the next one, with half the spread. The 128 copies run together in the C++ threads of RobotIK.
 
-Usage: python3 examples/05_rl_random_search.py [--gui] [<a .scenario.yaml of the arm>]
-(needs `pip install -e .`, the native part, python3 bindings/build.py, and numpy). --gui shows the first 16 copies while they learn,
-side by side in a window of RobotIK, in real time; then one arm plays the targets learnt.
+Usage: python3 examples/05_rl_random_search.py [--gui | --plot] [<a .scenario.yaml of the arm>]
+(needs `pip install -e .`, the native part, python3 bindings/build.py, and numpy). --gui shows the first 16 copies
+while they learn, side by side in a window of RobotIK, in real time; then one arm plays the targets learnt. --plot
+shows the same with matplotlib (pip install matplotlib).
 """
 
 import argparse
@@ -28,7 +29,7 @@ STEPS = 30        # actions per episode: 1.5 s with the default control period o
 GENERATIONS = 5
 
 
-def learn(scenario: str | Path = SCENARIO, view: rk.Window | None = None) -> dict[str, float]:
+def learn(scenario: str | Path = SCENARIO, view: rk.Window | rk.Plot | None = None) -> dict[str, float]:
     """Find joint targets that bring the tool close to the base of the arm; return them by joint name.
 
     `view` shows the first copies while they learn: as many as its grid has tiles.
@@ -67,12 +68,12 @@ def learn(scenario: str | Path = SCENARIO, view: rk.Window | None = None) -> dic
     return targets
 
 
-def show(targets: dict[str, float], seconds: float = 3.0) -> None:
-    """Play the targets on one arm, in a window of RobotIK, in real time."""
+def show(targets: dict[str, float], View: type[rk.Window] | type[rk.Plot], seconds: float = 3.0) -> None:
+    """Play the targets on one arm, in a view of the class `View`, in real time."""
     # The robot of the HelloWorld scenario, robot_6axis. It starts straight up, as in each episode, and its joints
     # go to the targets learnt: the tool comes close to the base.
-    with rk.Window("The arm plays the targets it learnt", speed=1.0) as window:
-        with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=window) as robot:
+    with View("The arm plays the targets it learnt", speed=1.0, trail="tool0") as view:
+        with rk.Robot("robotik.robots.generic.arm6.robot_6axis", view=view) as robot:
             robot.joints.targets = targets
             robot.run(seconds)
             print("tool to base:", round(sum(v * v for v in robot.fk("tool0").position) ** 0.5, 2), "m")
@@ -81,15 +82,19 @@ def show(targets: dict[str, float], seconds: float = 3.0) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("scenario", nargs="?", default=SCENARIO, help="the scenario of the copies")
-    parser.add_argument("--gui", action="store_true", help="watch 16 copies learn, then the arm play the targets")
+    shown = parser.add_mutually_exclusive_group()
+    shown.add_argument("--gui", action="store_true", help="watch 16 copies learn in a window of RobotIK, then the arm play the targets")
+    shown.add_argument("--plot", action="store_true", help="the same, drawn simply by matplotlib (no OpenGL)")
     options = parser.parse_args()
-    if options.gui:
-        # A grid of 4 x 4 tiles: copy 0 (the best of the last generation) at the top left, then 15 new candidates.
-        # The window outlives the copies: learn() closes them before it returns.
-        with rk.Window("The first 16 copies of each generation", grid=(4, 4), speed=1.0) as window:
-            best = learn(options.scenario, window)
-    else:
+    # Both views take the same arguments: rk.Window draws the meshes with OpenGL, rk.Plot the bodies with matplotlib.
+    View = rk.Window if options.gui else rk.Plot if options.plot else None
+    if View is None:
         best = learn(options.scenario)
+    else:
+        # A grid of 4 x 4 tiles: copy 0 (the best of the last generation) at the top left, then 15 new candidates.
+        # The view outlives the copies: learn() closes them before it returns.
+        with View("The first 16 copies of each generation", grid=(4, 4), speed=1.0) as view:
+            best = learn(options.scenario, view)
     print("best targets", best)
-    if options.gui:
-        show(best)
+    if View is not None:
+        show(best, View)

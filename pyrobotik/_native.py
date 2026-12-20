@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 BUILD_FILE = HERE / "_robotik_build.json"
 DATA_VARIABLE = "ROBOTIK_DATA"
 #: The version of robotik_c.h this module was written for (RK_API_VERSION).
-API_VERSION = 1
+API_VERSION = 2
 #: rk_status of robotik_c.h.
 ERROR, OK, UNHEALTHY = -1, 0, 1
 
@@ -46,8 +46,8 @@ class ViewMaker(ctypes.Structure):
 
 _MAKER = POINTER(ViewMaker)
 
-#: rk_stepped of robotik_c.h: called by rk_run after each step with the clock of the scenario.
-STEPPED = ctypes.CFUNCTYPE(None, c_double, c_void_p)
+#: rk_stepped of robotik_c.h: called by rk_run after each step with the clock and the scene of the scenario.
+STEPPED = ctypes.CFUNCTYPE(None, c_double, c_void_p, c_void_p)
 
 _DOUBLES = POINTER(c_double)
 _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
@@ -89,6 +89,11 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_pool_step": (c_int, [c_void_p]),
     "rk_pool_joint_names": (c_char_p, [c_void_p]),
     "rk_pool_joint_limits": (c_int, [c_void_p, _DOUBLES, _DOUBLES]),
+    "rk_robot_scene": (c_void_p, [c_void_p]),
+    "rk_simulation_scene": (c_void_p, [c_void_p]),
+    "rk_pool_scene": (c_void_p, [c_void_p, c_int]),
+    "rk_scene_bodies": (c_char_p, [c_void_p]),
+    "rk_scene_poses": (c_int, [c_void_p, _DOUBLES, c_int]),
 }
 
 #: The functions of robotik_viewer_c.h (librobotik-viewer-c.so).
@@ -224,6 +229,13 @@ def check(status: int, what: str) -> int:
     if status < 0:
         raise RobotikError(f"{what}: {error()}")
     return status
+
+
+def check_pointer(pointer: int | None, what: str) -> int:
+    """Raise RobotikError with the message of RobotIK when a native call returned NULL."""
+    if not pointer:
+        raise RobotikError(f"{what}: {error()}")
+    return pointer
 
 
 def doubles(values: Any) -> ctypes.Array:

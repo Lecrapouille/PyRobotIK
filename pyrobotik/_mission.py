@@ -47,7 +47,7 @@ class Mission:
     Use `Mission.load(path)` to open one.
     """
 
-    def __init__(self, handle: int, path: str, view: _viewer._View | None = None):
+    def __init__(self, handle: int, path: str, view: _viewer._Watch | None = None):
         self._pointer: c_void_p | None = c_void_p(handle)
         #: The scenario file.
         self.path = path
@@ -56,7 +56,7 @@ class Mission:
 
     @classmethod
     def load(cls, path: str | os.PathLike, *, seed: int | None = None,
-             view: _viewer._View | None = None) -> Mission:
+             view: _viewer._Watch | None = None) -> Mission:
         """Open a scenario of a RobotIK package and start it (its clock at 0).
 
         Args:
@@ -130,6 +130,10 @@ class Mission:
         status = _native.library().rk_simulation_reset(self._handle(), -1 if seed is None else int(seed))
         _native.check(status, "reset")
 
+    def _scenes(self) -> list[c_void_p]:
+        """The scene of the mission (rk_scene), for a view that draws it itself (`Plot`)."""
+        return [c_void_p(_native.check_pointer(_native.library().rk_simulation_scene(self._handle()), "scene"))]
+
     def step(self, dt: float = STEP, count: int = 1) -> bool:
         """Advance the scenario by `count` steps of `dt` seconds, or until it ends.
 
@@ -137,7 +141,7 @@ class Mission:
             True when the scenario ended.
         """
         library = _native.library()
-        if isinstance(self._view, _viewer.Window):
+        if _viewer.live(self._view):
             # One step at a time: the window shows the scenario while it runs.
             for _ in range(count):
                 ended = bool(_native.check(library.rk_simulation_step(self._handle(), dt, 1), "step"))

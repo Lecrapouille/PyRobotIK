@@ -6,9 +6,9 @@
 
 """Give a goal to the planner of a scenario: put the red cube in the box, then check it is there.
 
-Usage: python3 examples/02_plan_mission.py [--gui]
+Usage: python3 examples/02_plan_mission.py [--gui | --plot]
 (needs `pip install -e .` and the native part: python3 bindings/build.py). --gui shows the scenario in a window of
-RobotIK, in real time.
+RobotIK, in real time; --plot shows the arm, the cube and the box with matplotlib (pip install matplotlib).
 
 A Mission is a scenario that Python steps: load it, then advance it, ask the world questions and give goals between
 the steps. To play a scenario to its end in one call and only read the verdict, use rk.run() (03_play_scenarios.py).
@@ -25,8 +25,8 @@ import pyrobotik as rk
 SCENARIO = _plugins.folder() / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"
 
 
-def main(view: rk.Window | None) -> None:
-    """Give the goal and check it; `view` is the window that shows the scenario, or None."""
+def main(view: rk.Window | rk.Plot | None) -> None:
+    """Give the goal and check it; `view` shows the scenario, or None."""
     # 1. Load the scenario. Nothing has moved yet: the clock of the scenario is at 0 s. `with` closes the mission
     #    at the end of the block, like a C++ destructor at the end of a scope.
     with rk.Mission.load(SCENARIO, view=view) as mission:
@@ -55,12 +55,16 @@ def main(view: rk.Window | None) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--gui", action="store_true", help="show the scenario in a window, in real time")
+    shown = parser.add_mutually_exclusive_group()
+    shown.add_argument("--gui", action="store_true", help="show the scenario in a window of RobotIK, in real time")
+    shown.add_argument("--plot", action="store_true", help="the same, drawn simply by matplotlib (no OpenGL)")
     options = parser.parse_args()
-    if options.gui:
-        # A window of RobotIK, opened before the mission that loads its 3D models into it, closed after it. The
-        # window only watches: the run is the same with and without it.
-        with rk.Window("The planner puts the red cube in the box", speed=1.0) as window:
-            main(window)
-    else:
+    # Both views take the same arguments: rk.Window draws the meshes with OpenGL, rk.Plot the bodies with matplotlib.
+    View = rk.Window if options.gui else rk.Plot if options.plot else None
+    if View is None:
         main(None)
+    else:
+        # The view is opened before the mission and closed after it. It only watches: the run is the same with and
+        # without it.
+        with View("The planner puts the red cube in the box", speed=1.0) as view:
+            main(view)

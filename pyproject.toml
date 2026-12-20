@@ -24,6 +24,7 @@ pyrobotik = ["_robotik_c.so", "_robotik_c.json"]  # Built by bindings/build.py.
 [project.optional-dependencies]
 test = ["pytest>=7", "numpy"]
 rl = ["numpy", "gymnasium"]
+plot = ["matplotlib"]
 
 [project.urls]
 Homepage = "https://github.com/Lecrapouille/PyRobotik"

@@ -2,7 +2,7 @@
 
 [⏫ Reference](README.md)
 
-Every public name of PyRobotIK. Import them from `pyrobotik` (`import pyrobotik as rk`), the session from `pyrobotik.external`, and the environments of reinforcement learning from `rk.rl`. `Robot`, `Mission`, `rk.rl`, `Window` and `Offscreen` need the native part (`python3 bindings/build.py`); the other names do not. `help(rk.run)` in Python gives the same text as the docstrings. Times are in seconds, distances in metres, angles in radians.
+Every public name of PyRobotIK. Import them from `pyrobotik` (`import pyrobotik as rk`), the session from `pyrobotik.external`, and the environments of reinforcement learning from `rk.rl`. `Robot`, `Mission`, `rk.rl`, `Window`, `Offscreen` and `Plot` need the native part (`python3 bindings/build.py`); `Plot` needs matplotlib too; the other names do not. `help(rk.run)` in Python gives the same text as the docstrings. Times are in seconds, distances in metres, angles in radians.
 
 ```mermaid
 classDiagram
@@ -83,9 +83,11 @@ classDiagram
         +mark(pose)
     }
     class Offscreen
+    class Plot
     Robot --> Window : view=
     Mission --> Window : view=
     VectorEnv --> Offscreen : view=
+    Robot --> Plot : view=
 ```
 
 ## ▶ run
@@ -102,7 +104,7 @@ Plays one scenario once and returns its result. A failed assertion gives a `Resu
 | `backend` | Your simulator (a `Backend`), for a scenario whose physics is `backend: external` |
 | `executable` | The path of `robotik-run`: the run then happens in that program. None plays it in your process when the native part is built, else looks for `robotik-run` in the folder of the environment variable `ROBOTIK_BIN`, then on the `PATH` |
 | `verbose` | Print the trace of the run (what the story and each skill did); with `robotik-run`, its report too |
-| `view` | A `Window` (a window drawn during the run) or an `Offscreen` ([Window and Offscreen](#-window-and-offscreen)); needs the native part, not with `backend` nor `executable` |
+| `view` | A `Window` (a window drawn during the run), an `Offscreen` ([Window and Offscreen](#-window-and-offscreen)) or a `Plot` ([Plot](#-plot)); needs the native part, not with `backend` nor `executable` |
 
 Raises `ValueError` for an experiment or a factory file, or a `view` with `backend` or `executable`, `RobotikError` when the run cannot be played ([Errors](errors.md)).
 
@@ -187,7 +189,7 @@ One robot alone, simulated by MuJoCo in your process: no scenario, no other obje
 | `model` | A model id of a RobotIK pack (`"robotik.robots.generic.arm6.robot_6axis"`), or the path of a URDF file |
 | `floor` | Add a floor, for a robot that walks or rolls |
 | `floating_base` | The base is free (a robot that walks); False fixes it to the world (an arm) |
-| `view` | A `Window` (a window) or an `Offscreen` (pictures without a screen) that shows the robot in 3D; None: no view ([Window and Offscreen](#-window-and-offscreen)) |
+| `view` | A `Window` (a window), an `Offscreen` (pictures without a screen) or a `Plot` (matplotlib) that shows the robot in 3D; None: no view ([Window and Offscreen](#-window-and-offscreen), [Plot](#-plot)) |
 
 | Name | Meaning |
 |------|---------|
@@ -265,7 +267,7 @@ A scenario played in your process, one step at a time: its world, its robot, its
 | `success`, `failure` | Added to the reward when the scenario ends and passes, or fails |
 | `control_period`, `physics_step` | The time between two actions, and the step of the physics (s) |
 | `max_steps` | Actions per episode before it is cut (`truncated`); 0: the scenario alone ends it |
-| `view` | A `Window` or an `Offscreen` that shows copy 0, or the first copies side by side with a `grid`; give one with `cameras=False` (the default) |
+| `view` | A `Window`, an `Offscreen` or a `Plot` that shows copy 0, or the first copies side by side with a `grid`; give a `Window` or an `Offscreen` with `cameras=False` (the default) |
 
 | Name | Meaning |
 |------|---------|
@@ -301,6 +303,23 @@ A `Window` is a window. The object draws it by itself after its steps, at most 6
 | `is_open` | `Window` only: False once the user closed the window |
 | `draw(now)` | `Window` only: draw now, whatever the time since the last picture; `now` is the clock of the object (s) |
 | `close()` | Close the window or the context |
+
+## 📈 Plot
+
+`rk.Plot(title="RobotIK", width=800, height=800, *, speed=None, grid=(1, 1), trail=None, trail_points=2000)`
+
+A simple 3D view drawn by matplotlib (`pip install matplotlib`, or the extra `plot`). It needs no OpenGL: a laptop, a notebook, a remote machine. Give it as `view=` like a `Window`, to a `Robot`, a `Mission`, a `VectorEnv` or `rk.run`; it takes the same arguments, except `cameras`. RobotIK opens the object without a view of its own. After the steps, the plot reads the bodies and their poses from the object, at most 25 times a second, and moves its lines.
+
+It draws the links of each robot as a line, the boxes and bins of the world file as their edges, in their colour, and each person as a stick of 1.75 m, with its name. It does not draw the meshes, nor what the cameras of the robots see. With the backend Agg of matplotlib (no screen, `MPLBACKEND=Agg`), it opens no window and only gives pictures (`picture`).
+
+| Name | Meaning |
+|------|---------|
+| `speed`, `grid`, `trail`, `trail_points`, `set_trail`, `mark`, `clear_marks` | As for `Window`. A grid has one 3D axes per copy |
+| `is_open` | False once the user closed the figure, or after `close()` |
+| `draw(now)` | Draw now, whatever the time since the last picture; `now` (s) is shown under the title |
+| `close()` | Close the figure |
+
+`ValueError` for a grid without a tile, fewer than 2 points of a path, or a `speed` that is not positive; `RobotikError` when matplotlib is missing.
 
 ## 🔌 Backend
 

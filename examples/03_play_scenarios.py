@@ -6,9 +6,10 @@
 
 """Play a scenario once, then many times (every combination of inputs and seeds), and save the report.
 
-Usage: python3 examples/03_play_scenarios.py [--gui]
+Usage: python3 examples/03_play_scenarios.py [--gui | --plot]
 (needs `pip install -e .`, and the native part, python3 bindings/build.py, or robotik-run: set ROBOTIK_BIN).
---gui shows the first run in a window of RobotIK, in real time.
+--gui shows the first run in a window of RobotIK, in real time; --plot shows the robot, the desk and the people
+with matplotlib (pip install matplotlib). Both need the native part.
 
 rk.run() or rk.Mission.load()? Both play a scenario of RobotIK:
 
@@ -32,7 +33,7 @@ SCENARIO = _plugins.folder() / "Reception/scenarios/check_in.scenario.yaml"
 REPORT = Path("check_in.report.json")  # in the current folder
 
 
-def main(view: rk.Window | None) -> None:
+def main(view: rk.Window | rk.Plot | None) -> None:
     """Play the scenario once (shown in `view`, if any), then 60 times; save the report."""
     # 1. Play it once. The inputs are the values the scenario declares it can change: here, the name of the host.
     #    The seed fixes the random draws (when the visitor arrives, how they walk): the same seed gives the same run.
@@ -59,10 +60,14 @@ def main(view: rk.Window | None) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--gui", action="store_true", help="show the first run in a window, in real time")
+    shown = parser.add_mutually_exclusive_group()
+    shown.add_argument("--gui", action="store_true", help="show the first run in a window of RobotIK, in real time")
+    shown.add_argument("--plot", action="store_true", help="the same, drawn simply by matplotlib (no OpenGL)")
     options = parser.parse_args()
-    if options.gui:
-        with rk.Window("A visitor checks in at the hotel desk", speed=1.0) as window:
-            main(window)
-    else:
+    # Both views take the same arguments: rk.Window draws the meshes with OpenGL, rk.Plot the bodies with matplotlib.
+    View = rk.Window if options.gui else rk.Plot if options.plot else None
+    if View is None:
         main(None)
+    else:
+        with View("A visitor checks in at the hotel desk", speed=1.0) as view:
+            main(view)
