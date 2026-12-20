@@ -98,10 +98,17 @@ class VectorEnv:
             (pictures, `picture`). A view of one tile shows copy 0; a `grid=(4, 4)` shows the first 16 copies side
             by side. The view only watches: the copies shown learn as the others, and their steps on the C++
             threads use no GPU. None: no view.
+        cameras: True: every copy renders the pictures of its robot cameras with OpenGL, as robotik-sim does, so
+            the perception of the scenario sees them, and `camera(name)` gives them. The C++ threads step the
+            copies; the pictures are drawn after each `step` on this thread, so a camera shows the world one
+            action before. With a `Window` or an `Offscreen` as `view`, the cameras render in its context; else
+            the environments open their own context without a screen. False (the default): the robots are blind,
+            as in robotik-run, and the steps use no GPU.
 
     Raises:
         RobotikError: The scenario does not load, a condition does not compile, numpy or the native part is
-            missing.
+            missing; `cameras` is True and this computer has no GPU, or another `Window` or `Offscreen` is open
+            and not given as `view`.
     """
 
     def __init__(
@@ -120,23 +127,27 @@ class VectorEnv:
         physics_step: float = 0.01,
         max_steps: int = 200,
         view: _viewer._Watch | None = None,
+        cameras: bool = False,
     ):
         np = _numpy()
         library = _native.library()
-        maker, _kept = _viewer.maker_of(view, tiles=True)
+        maker, _kept, eyes, _eyes_kept, own = _viewer.pool_makers(view, cameras)
         rewards = {} if reward is None else ({reward: 1.0} if isinstance(reward, str) else dict(reward))
         weights = (c_double * max(1, len(rewards)))(*rewards.values())
         handle = library.rk_pool_open(
             os.fspath(path).encode(), _native.plugins_folder(), (robot or "").encode(), int(count), int(threads),
             int(seed), "\n".join(observe).encode(), "\n".join(rewards).encode(), weights, float(success),
             float(failure), float(control_period), float(physics_step), int(max_steps), maker,
-            min(_viewer.count_tiles(view), int(count)) if count > 0 else 0,
+            min(_viewer.count_tiles(view), int(count)) if count > 0 else 0, eyes,
         )
         if not handle:
             _viewer.abandon(view)
+            if own is not None:
+                own.close()
             raise RobotikError(f"VectorEnv({os.fspath(path)!r}): {_native.error()}")
         self._pointer: c_void_p | None = c_void_p(handle)
         self._view = view
+        self._own = own
         self._control_period = float(control_period)
         #: The time drawn for copy 0: one control period per step. The pool has no clock of its own.
         self._clock = 0.0
@@ -172,6 +183,7 @@ class VectorEnv:
         self._ends = np.ctypeslib.as_array(ends, shape=(n,))
         # Last: a view that reads the scenes of the copies needs their number.
         _viewer.adopt(view, self)
+        _viewer.adopt(own, self)
 
     def _handle(self) -> c_void_p:
         if self._pointer is None:
@@ -232,6 +244,50 @@ class VectorEnv:
         infos = [{"end": ENDS[int(end)]} if end else {} for end in ends]
         return self._observations, self._rewards, terminated, truncated, infos
 
+    def camera(self, name: str) -> Any:
+        """What a camera of the robot sees in every copy: the pictures that the robots read.
+
+        The copies draw their cameras after each `step`, on this thread, once their C++ threads stepped them; a
+        camera takes the picture at its next sample. A picture so shows the world one action before.
+
+        Args:
+            name: The name of the camera in the robot file, such as "wrist_camera".
+
+        Returns:
+            A numpy array (num_envs, height, width, 3) of uint8 (channels 1 for a gray camera), rows from the top;
+            black for a copy whose camera has no picture yet. None while no copy has one: after `reset` and
+            the first `step`, or always without `cameras=True`.
+
+        Raises:
+            RobotikError: The robot has no sensor of this name, or it is not a camera.
+        """
+        np = _numpy()
+        library = _native.library()
+        info = (c_double * 4)()
+        key = name.encode()
+        pictures: list[Any] = []
+        shape = None
+        for copy in range(self.num_envs):
+            status = _native.check(library.rk_pool_camera_frame(self._handle(), copy, key, info, None, 0),
+                                   f"camera {name!r}")
+            if status == 0:
+                pictures.append(None)
+                continue
+            width, height, channels = (int(value) for value in info[:3])
+            buffer = (c_uint8 * (width * height * channels))()
+            _native.check(library.rk_pool_camera_frame(self._handle(), copy, key, info, buffer, len(buffer)),
+                          f"camera {name!r}")
+            picture = np.frombuffer(buffer, dtype=np.uint8).reshape(height, width, channels)
+            shape = shape or picture.shape
+            pictures.append(picture)
+        if shape is None:
+            return None
+        out = np.zeros((self.num_envs, *shape), dtype=np.uint8)
+        for copy, picture in enumerate(pictures):
+            if picture is not None and picture.shape == shape:
+                out[copy] = picture
+        return out
+
     def picture(self, width: int = 640, height: int = 480) -> Any:
         """A picture of the copies shown, from the camera of the view (RGB, top row first): copy 0, or the whole
         grid of the view.
@@ -249,8 +305,13 @@ class VectorEnv:
         if getattr(self, "_pointer", None) is not None:
             if self._view is not None:
                 self._view._detach(self)
+            if self._own is not None:
+                self._own._detach(self)
             _native.library().rk_pool_close(self._pointer)
             self._pointer = None
+            if self._own is not None:
+                self._own.close()
+                self._own = None
 
     def __enter__(self) -> VectorEnv:
         return self

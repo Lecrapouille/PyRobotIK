@@ -182,6 +182,12 @@ class _View(_Watch):
         maker = _native.viewer_library().rkv_maker(self._handle(), int(cameras))
         return byref(maker), maker
 
+    def _eyes(self) -> Any:
+        """The maker of scenes that render the robot cameras in the context of this view but are not tiles: the
+        copies of a pool that the view does not show."""
+        maker = _native.viewer_library().rkv_eyes(self._handle())
+        return byref(maker), maker
+
     def _abandon(self) -> None:
         if getattr(self, "_pointer", None) is not None:
             _native.viewer_library().rkv_detach(self._pointer)
@@ -343,6 +349,32 @@ def maker_of(view: _Watch | None, *, tiles: bool = False) -> Any:
     return view._maker()
 
 
+def _own_context() -> Offscreen:
+    """A context without a screen for the cameras of an object opened without a view of OpenGL."""
+    if len(_OPEN) > 0:
+        raise RobotikError(f"cameras=True: RobotIK has one OpenGL context at a time, and {next(iter(_OPEN))!r} holds "
+                           "it: give it as view=, or close it first")
+    try:
+        return Offscreen()
+    except RobotikError as error:
+        raise RobotikError(f"cameras=True renders the robot cameras with OpenGL: {error}") from error
+
+
+def pool_makers(view: _Watch | None, cameras: bool) -> Any:
+    """The makers of an `rl.VectorEnv`: the pointer and the struct of the tiles, the pointer and the struct of the
+    eyes (None without `cameras`), and the private `Offscreen` the pool closes after itself (or None)."""
+    pointer, kept = maker_of(view, tiles=True)
+    if not cameras:
+        return pointer, kept, None, None, None
+    if isinstance(view, _View):
+        pointer, kept = view._maker(cameras=True)
+        eyes, eyes_kept = view._eyes()
+        return pointer, kept, eyes, eyes_kept, None
+    own = _own_context()
+    eyes, eyes_kept = own._eyes()
+    return pointer, kept, eyes, eyes_kept, own
+
+
 def eyes_maker(view: _Watch | None, cameras: bool) -> Any:
     """The maker for an object opened with `cameras` (`Mission.load`, `run`): the pointer, the struct to keep, and
     the private `Offscreen` the object closes after itself (None when there is none).
@@ -356,13 +388,7 @@ def eyes_maker(view: _Watch | None, cameras: bool) -> Any:
     if isinstance(view, _View):
         pointer, kept = view._maker(cameras=True)
         return pointer, kept, None
-    if len(_OPEN) > 0:
-        raise RobotikError(f"cameras=True: RobotIK has one OpenGL context at a time, and {next(iter(_OPEN))!r} holds "
-                           "it: give it as view=, or close it first")
-    try:
-        eyes = Offscreen()
-    except RobotikError as error:
-        raise RobotikError(f"cameras=True renders the robot cameras with OpenGL: {error}") from error
+    eyes = _own_context()
     pointer, kept = eyes._maker(cameras=True)
     return pointer, kept, eyes
 

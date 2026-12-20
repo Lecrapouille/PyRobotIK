@@ -240,7 +240,7 @@ One robot alone, simulated by MuJoCo in your process: no scenario, no other obje
 | `type` | What it measures: `"camera"`, `"imu"`, `"range"`, `"force_torque"`, `"microphone"` or `"sensor"` |
 | `read()` | For a `Camera`: its last picture, a numpy array (height, width, 3) of uint8 for colours, (height, width, 1) for gray, rows from the top (bytes without numpy). None when it has no picture. For the other sensors: `RobotikError`, not available yet |
 
-A camera has a picture only when the object renders the cameras: `rk.Mission.load(path, cameras=True)`. RobotIK then renders each camera with OpenGL after the steps, as robotik-sim does, and the perception of the scenario sees these pictures. The run can then differ from a run of robotik-run, where the robots are blind. With a `Window` or an `Offscreen` as `view`, the cameras render in its context. Without one (no view, or a `Plot`), the mission opens its own context without a screen and closes it with itself. RobotIK has one OpenGL context at a time: if another `Window` or `Offscreen` is open, give it as `view`. Step the mission in the thread that opened it.
+A camera has a picture only when the object renders the cameras: `rk.Mission.load(path, cameras=True)`. RobotIK then renders a camera with OpenGL after the step in which it asked for a picture, and the camera takes it at its next sample, so a picture shows the world one step before its time, as a real camera with a latency. As in robotik-sim, the perception of the scenario sees these pictures. The run can then differ from a run of robotik-run, where the robots are blind. With a `Window` or an `Offscreen` as `view`, the cameras render in its context. Without one (no view, or a `Plot`), the mission opens its own context without a screen and closes it with itself. RobotIK has one OpenGL context at a time: if another `Window` or `Offscreen` is open, give it as `view`. Step the mission in the thread that opened it.
 
 ```python
 with rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml", cameras=True) as mission:
@@ -273,7 +273,7 @@ A scenario played in your process, one step at a time: its world, its robot, its
 
 ## 🏋 rk.rl
 
-`rk.rl.VectorEnv(path, count=8, *, threads=0, seed=0, robot=None, observe=(), reward=None, success=0.0, failure=0.0, control_period=0.05, physics_step=0.01, max_steps=200, view=None)`
+`rk.rl.VectorEnv(path, count=8, *, threads=0, seed=0, robot=None, observe=(), reward=None, success=0.0, failure=0.0, control_period=0.05, physics_step=0.01, max_steps=200, view=None, cameras=False)`
 
 `count` copies of a scenario, stepped together by C++ threads. It needs numpy. A copy whose episode ends starts again at once, with the next seed. The arrays are views on the memory of RobotIK: copy them to keep them after the next step.
 
@@ -288,6 +288,7 @@ A scenario played in your process, one step at a time: its world, its robot, its
 | `control_period`, `physics_step` | The time between two actions, and the step of the physics (s) |
 | `max_steps` | Actions per episode before it is cut (`truncated`); 0: the scenario alone ends it |
 | `view` | A `Window`, an `Offscreen` or a `Plot` that shows copy 0, or the first copies side by side with a `grid` |
+| `cameras` | True: every copy renders its robot cameras, so the perception sees them and `camera(name)` gives them. The C++ threads step the copies, then this thread draws the cameras of all of them after each `step`: a camera shows the world one action before. In the context of the `Window` or `Offscreen` given as `view`, else in a context of the environments. Needs a GPU. False, the default: the robots are blind, as in robotik-run |
 
 | Name | Meaning |
 |------|---------|
@@ -296,6 +297,7 @@ A scenario played in your process, one step at a time: its world, its robot, its
 | `reset()` | Start every copy; returns the observations, shape (`num_envs`, `observation_size`) |
 | `step(actions)` | `actions` of shape (`num_envs`, `action_size`): the target of each joint. Returns `observations, rewards, terminated, truncated, infos`; `infos[i]["end"]` is `"success"`, `"failure"`, `"time limit"` or `"aborted"` where an episode ended |
 | `action_space`, `observation_space` | Boxes of Gymnasium (needs gymnasium) |
+| `camera(name)` | What the camera `name` of the robot sees in every copy: a numpy array (`num_envs`, height, width, 3) of uint8, black for a copy without a picture yet. None while no copy has one: after `reset` and the first `step`, or always without `cameras=True` |
 | `picture(width=640, height=480)` | A picture of the copies shown from the camera of the view: copy 0, or the whole grid |
 | `close()` | Free the copies |
 

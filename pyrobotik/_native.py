@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 BUILD_FILE = HERE / "_robotik_build.json"
 DATA_VARIABLE = "ROBOTIK_DATA"
 #: The version of robotik_c.h this module was written for (RK_API_VERSION).
-API_VERSION = 3
+API_VERSION = 4
 #: rk_status of robotik_c.h.
 ERROR, OK, UNHEALTHY = -1, 0, 1
 
@@ -79,7 +79,7 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_simulation_achieve": (c_int, [c_void_p, c_char_p]),
     "rk_run": (c_char_p, [c_char_p, c_longlong, c_char_p, c_char_p, c_char_p, c_int, _MAKER, STEPPED, c_void_p]),
     "rk_pool_open": (c_void_p, [c_char_p, c_char_p, c_char_p, c_int, c_int, c_ulonglong, c_char_p, c_char_p,
-                                _DOUBLES, c_double, c_double, c_double, c_double, c_int, _MAKER, c_int]),
+                                _DOUBLES, c_double, c_double, c_double, c_double, c_int, _MAKER, c_int, _MAKER]),
     "rk_pool_close": (None, [c_void_p]),
     "rk_pool_sizes": (c_int, [c_void_p, POINTER(c_longlong)]),
     "rk_pool_buffers": (c_int, [c_void_p, POINTER(POINTER(ctypes.c_float)), POINTER(POINTER(ctypes.c_float)),
@@ -93,6 +93,7 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_simulation_scene": (c_void_p, [c_void_p]),
     "rk_sensors": (c_char_p, [c_void_p, c_int]),
     "rk_camera_frame": (c_int, [c_void_p, c_int, c_char_p, _DOUBLES, POINTER(c_uint8), c_longlong]),
+    "rk_pool_camera_frame": (c_int, [c_void_p, c_int, c_char_p, _DOUBLES, POINTER(c_uint8), c_longlong]),
     "rk_pool_scene": (c_void_p, [c_void_p, c_int]),
     "rk_scene_bodies": (c_char_p, [c_void_p]),
     "rk_scene_poses": (c_int, [c_void_p, _DOUBLES, c_int]),
@@ -105,6 +106,7 @@ _VIEWER_SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rkv_offscreen_open": (c_void_p, [c_int, c_int]),
     "rkv_close": (None, [c_void_p]),
     "rkv_maker": (ViewMaker, [c_void_p, c_int]),
+    "rkv_eyes": (ViewMaker, [c_void_p]),
     "rkv_detach": (None, [c_void_p]),
     "rkv_draw": (c_int, [c_void_p, c_double]),
     "rkv_is_open": (c_int, [c_void_p]),

@@ -224,3 +224,24 @@ def test_a_mission_without_a_view_renders_its_cameras_in_its_own_context(plugins
 def test_cameras_are_refused_where_they_cannot_render(plugins):
     with pytest.raises(ValueError, match="cameras"):
         rk.run(plugins / "HelloWorld/scenarios/reach.scenario.yaml", cameras=True, executable="robotik-run")
+
+
+def test_every_copy_of_a_vector_env_sees_with_cameras(offscreen, plugins):
+    scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place.rl.yaml"
+    # Copy 0 is shown; the others only see. The C++ threads step them, the pictures are drawn after the step.
+    with rk.rl.VectorEnv(scenario, count=3, threads=3, view=offscreen, cameras=True) as env:
+        env.reset()
+        assert env.camera("wrist_camera") is None
+        actions = np.zeros((3, env.action_size), dtype=np.float32)
+        for _ in range(2):
+            env.step(actions)
+        pictures = env.camera("wrist_camera")
+        assert pictures.shape[0] == 3 and pictures.shape[3] == 3 and pictures.dtype == np.uint8
+        assert all(picture.any() for picture in pictures)
+        with pytest.raises(rk.RobotikError, match="no sensor"):
+            env.camera("nope")
+    with rk.rl.VectorEnv(scenario, count=2) as blind:
+        blind.reset()
+        blind.step(np.zeros((2, blind.action_size), dtype=np.float32))
+        blind.step(np.zeros((2, blind.action_size), dtype=np.float32))
+        assert blind.camera("wrist_camera") is None
