@@ -32,7 +32,7 @@ with Session.launch(scenario) as session:
 [examples/07_desk_session.py](../../examples/07_desk_session.py) is a complete program:
 
 ```bash
-python3 examples/07_desk_session.py $ROBOTIK_BIN/robotik-run $DESK/scenarios/desk_external.scenario.yaml
+python3 examples/07_desk_session.py
 ```
 
 ## 👀 Watch the run

@@ -11,11 +11,14 @@ its CheckIn skill succeeds at 2 s. RobotIK plays the visitor: she answers,
 then walks to the desk. A real simulator moves its person where RobotIK puts
 her: here, the script prints where she is every half second.
 
-Usage: python3 examples/06_desk_bridge.py <desk_external.scenario.yaml or desk_external.experiment.yaml>
-(set ROBOTIK_BIN to the folder of robotik-run, or put it on the PATH)
+Without an argument it plays desk_external.scenario.yaml of the RobotIK repository (set ROBOTIK_DIR when it is not
+next to this one). Give another scenario, or desk_external.experiment.yaml, as argument.
+(needs robotik-run: set ROBOTIK_BIN to its folder, or put it on the PATH)
 """
 
-import sys
+import argparse
+
+import _plugins
 
 import pyrobotik as rk
 
@@ -74,6 +77,7 @@ def main(path: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    main(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("path", nargs="?", help="a scenario or an experiment file; default: desk_external.scenario.yaml")
+    options = parser.parse_args()
+    main(options.path or str(_plugins.desk() / "scenarios" / "desk_external.scenario.yaml"))

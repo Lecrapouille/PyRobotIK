@@ -14,10 +14,13 @@ its CheckIn skill succeeds at 2 s. RobotIK plays the visitor: she answers,
 then walks to the desk. Every half second, the script prints where she is:
 a real simulator moves its person there.
 
-Usage: python3 examples/07_desk_session.py <robotik-run or robotik-sim> <desk_external.scenario.yaml>
+Without an argument it starts robotik-run of the RobotIK build on desk_external.scenario.yaml of the RobotIK
+repository (set ROBOTIK_DIR when it is not next to this one). Give robotik-sim with --executable to watch the run.
 """
 
-import sys
+import argparse
+
+import _plugins
 
 from pyrobotik.external import Pose, Sentence, Session
 
@@ -60,6 +63,9 @@ def main(executable: str, scenario: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("scenario", nargs="?", help="a scenario file; default: desk_external.scenario.yaml")
+    parser.add_argument("--executable", help="robotik-run or robotik-sim; default: robotik-run of the RobotIK build")
+    options = parser.parse_args()
+    main(options.executable or str(_plugins.robotik_run()),
+         options.scenario or str(_plugins.desk() / "scenarios" / "desk_external.scenario.yaml"))

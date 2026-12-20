@@ -48,23 +48,25 @@ python3 examples/03_play_scenarios.py                     # writes check_in.repo
 python3 examples/03_play_scenarios.py --gui               # the same, the first run in a window
 python3 -m pytest examples/04_test_scenarios.py -v
 python3 examples/05_rl_random_search.py --gui             # learns, then shows the arm
+python3 examples/06_desk_bridge.py                        # plays desk_external with a pretend simulator
+python3 examples/07_desk_session.py                       # the same, your program owns the loop
 ```
 
 Without a display (SSH, CI), leave `--gui` and `--plot` out, or use `MPLBACKEND=Agg` with `--plot`. To take pictures without a screen, see [Watch a robot in 3D](../doc/guides/watch-in-3d.md).
 
-The scripts 06 and 07 take the paths of RobotIK files. `B` is the RobotIK build, `DESK` a test package of the RobotIK repository:
+The scripts 06 and 07 play `desk_external`, a test package of the RobotIK repository. They find it next to the RobotIK build; else set `ROBOTIK_DIR` to the repository. They also take other files: `B` is the RobotIK build, `DESK` the test package:
 
 ```bash
 B=~/Robotik/build/linux-gcc-debug
 DESK=~/Robotik/tests/Plugin/fixtures/scenarios_only
 export ROBOTIK_BIN=$B/bin
 
-python3 examples/06_desk_bridge.py $DESK/scenarios/desk_external.scenario.yaml
-python3 examples/07_desk_session.py $B/bin/robotik-run $DESK/scenarios/desk_external.scenario.yaml
+python3 examples/06_desk_bridge.py $DESK/experiments/desk_external.experiment.yaml   # every run of the experiment
+python3 examples/07_desk_session.py --executable $B/bin/robotik-sim                  # watch it in robotik-sim
 ```
 
 ## Helper
 
-A small module, not an example: [_plugins.py](_plugins.py) finds the folder of the plugin packages of RobotIK; the scripts join it with the path of a scenario (`_plugins.folder() / "HelloWorld/scenarios/reach.scenario.yaml"`).
+A small module, not an example: [_plugins.py](_plugins.py) finds the folder of the plugin packages of RobotIK; the scripts join it with the path of a scenario (`_plugins.folder() / "HelloWorld/scenarios/reach.scenario.yaml"`). It also finds the test package `desk_external` and `robotik-run` for 06 and 07.
 
 Tutorials that go with the examples: [Drive a robot](../doc/tutorials/01-drive-a-robot.md), [A mission that plans](../doc/tutorials/04-a-mission-that-plans.md), [Reinforcement learning](../doc/tutorials/05-reinforcement-learning.md), [Your simulator](../doc/tutorials/06-your-simulator.md), [Own the loop](../doc/guides/own-the-loop.md).

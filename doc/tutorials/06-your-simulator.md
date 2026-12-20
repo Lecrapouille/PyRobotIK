@@ -93,7 +93,7 @@ Result('desk_external', case='default', seed=0, passed=True, outcome='stop condi
 [PASS] she reaches the desk  ((at visitor at_desk 0.15) = 1)
 ```
 
-`rk.run` started `robotik-run --external`, called `reset`, then `advance` and `apply` at each step until the scenario ended. Here the run stopped when the visitor reached the desk (`stop_when: (event_done go)`). To see where she walks, run the example as a script: `python3 06_desk_bridge.py $DESK/scenarios/desk_external.scenario.yaml` prints her position every half second.
+`rk.run` started `robotik-run --external`, called `reset`, then `advance` and `apply` at each step until the scenario ended. Here the run stopped when the visitor reached the desk (`stop_when: (event_done go)`). To see where she walks, run the example as a script: `python3 examples/06_desk_bridge.py` prints her position every half second.
 
 ## 💥 A run that fails
 
