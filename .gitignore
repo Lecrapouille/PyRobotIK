@@ -9,3 +9,7 @@ dist/
 # The native module of pyrobotik, built from bindings/.
 *.so
 pyrobotik/_robotik_build.json
+
+# Local notes, not tracked.
+ROADMAP.md
+AFAIRE.txt

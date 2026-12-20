@@ -1,6 +1,6 @@
 ---
 name: pyrobotik-api
-description: Design, change or extend the public Python API of PyRobotIK (pyrobotik/: run, Result, Report, Experiment, Simulation, Backend, external.Session, Robot, Mission, rl.VectorEnv; the C API is RobotIK src/capi/robotik_c.h), add a test, or plan the next level of ROADMAP.md (sensors, Cell, skills in Python). Use for any change under pyrobotik/ or tests/, and before removing or renaming anything public.
+description: Design, change or extend the public Python API of PyRobotIK (pyrobotik/: run, Result, Report, Experiment, Simulation, Backend, external.Session, Robot, Mission, rl.VectorEnv; the C API is RobotIK src/capi/robotik_c.h), or add a test. Use for any change under pyrobotik/ or tests/, and before removing or renaming anything public.
 ---
 
 # PyRobotIK API
@@ -16,8 +16,7 @@ on those answers can continue.
 
 PyRobotIK = intent-level Python facade of RobotIK (C++, `../Robotik`). Not
 a translation of the C++ classes. Users: students, researchers. Every main
-feature shows in 3 lines. ROADMAP.md = target API (proposal); only part of
-it exists.
+feature shows in 3 lines.
 
 ## Layers
 
@@ -60,7 +59,7 @@ Contracts with RobotIK, check them in its sources before changing code:
 - exit codes: 0 all runs passed, 2 a run failed, 1 load error;
 - verdicts: `PENDING`, `PASS`, `FAIL`, `N/A` (Assertions.cpp `toString`).
 
-## Design rules (ROADMAP.md §14)
+## Design rules
 
 | Avoid | Prefer |
 |-------|--------|

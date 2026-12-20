@@ -9,13 +9,13 @@ of RobotIK `src/capi/robotik_c.h`, loaded with ctypes) runs RobotIK in the proce
 process part drives the RobotIK hosts (`robotik-run`, `robotik-sim`): play
 experiment files (and `run()` without the native part or with `executable=`), read their reports, connect another simulator
 (external backend, JSON-RPC over TCP). Sensors, Cell, skills in Python are
-future work: ROADMAP.md (a proposal, not the current API).
+future work.
 
 Read only what the task needs. Load a skill instead of reading the docs:
 
 | Task | Skill (`.claude/skills/`) | Long doc |
 |------|---------------------------|----------|
-| Change or add public Python API, tests, plan a ROADMAP level | `pyrobotik-api` | ROADMAP.md, doc/reference/api.md |
+| Change or add public Python API, tests | `pyrobotik-api` | doc/reference/api.md |
 | Edit docs, README, docstrings | `pyrobotik-docs` | doc/README.md |
 | Write world / scenario / experiment YAML of RobotIK | `robotik-scenario` | RobotIK doc/reference/scenario-file.md |
 | The protocol with `robotik-run --external` | `pyrobotik-api` | RobotIK doc/reference/external-simulator.md |
@@ -58,5 +58,5 @@ python3 tools/check_links.py
   modules.
 - Removing or renaming something public: its own commit, marked breaking
   (skill `pyrobotik-api`, "Breaking changes").
-- Never document what does not exist; ROADMAP.md holds the future.
+- Never document what does not exist.
 - Every file starts with the SPDX header of the other files.

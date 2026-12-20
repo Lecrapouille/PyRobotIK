@@ -133,7 +133,7 @@ the code cannot say; repeating the name is not a docstring.
   RobotIK build (`lib/robotik/plugins/HelloWorld`) and the fixture
   `tests/Plugin/fixtures/scenarios_only` of RobotIK.
 - Never invent a call: check `pyrobotik/__init__.py` (`__all__`) and the
-  signature. Mark future work as future (ROADMAP.md), never as available.
+  signature. Never document future work as available.
 - `python3 tools/check_links.py` passes; `python3 -m pytest` passes.
 - Fresh reader pass: reread each new page as a student who opened the
   repository an hour ago. Is the first paragraph a problem they have? Is
