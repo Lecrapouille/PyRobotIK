@@ -111,7 +111,7 @@ Raises `ValueError` for an experiment or a factory file, or a `view` or `cameras
 
 ## 🔁 Experiment
 
-`rk.Experiment(path, *, seeds=None, inputs=None, backend=None, executable=None, verbose=False)`
+`rk.Experiment(path, *, seeds=None, inputs=None, backend=None, executable=None, verbose=False, jobs=None)`
 
 Many runs, gathered in a `Report`. `path` is an experiment file (it lists its runs: no `seeds`, no `inputs`), or a scenario file with the values to try.
 
@@ -119,7 +119,8 @@ Many runs, gathered in a `Report`. `path` is an experiment file (it lists its ru
 |----------|---------|
 | `seeds` | For a scenario: the seeds to play each combination with (`range(10)`); None plays it with the seed of the file |
 | `inputs` | For a scenario: by name, a list (or a tuple, a range) of values to try, or one value used in every run. Every combination is played |
-| `backend`, `executable`, `verbose` | As for `run` |
+| `backend`, `executable`, `verbose` | As for `run`. With `verbose`, one run at a time |
+| `jobs` | How many runs play at the same time: None (the default) one per core, 1 one after the other. Each run is its own simulation, so the report is the same, in the same order. The runs of a scenario play in threads of your process (or in as many `robotik-run`), those of an experiment file in `robotik-run --jobs`. With `backend`, one at a time |
 
 | Method | Returns |
 |--------|---------|

@@ -68,6 +68,21 @@ def test_an_experiment_of_a_scenario_plays_every_combination(plugins):
     assert [(r.inputs["host"], r.seed) for r in report] == [("Martin", 1), ("Martin", 2), ("Durand", 1), ("Durand", 2)]
 
 
+def test_runs_played_at_the_same_time_give_the_same_report(plugins):
+    # Every combination of a constraint: (implies (input says_first all) (input answers true)) skips one.
+    sweep = {"inputs": {"says_first": ["all", "name"], "answers": [True, False]}, "seeds": range(3)}
+    scenario = plugins / "Reception/scenarios/check_in.scenario.yaml"
+    alone = rk.Experiment(scenario, jobs=1, **sweep).run()
+    together = rk.Experiment(scenario, jobs=4, **sweep).run()
+    same = [(r.inputs, r.seed, r.passed, r.outcome, r.time) for r in alone]
+    assert [(r.inputs, r.seed, r.passed, r.outcome, r.time) for r in together] == same and len(same) == 9
+    assert together.skipped == alone.skipped == [{"says_first": "all", "answers": "false"}]
+    # An experiment file: robotik-run --jobs.
+    hello = plugins / "HelloWorld/experiments/hello.experiment.yaml"
+    assert [(r.case, r.seed, r.passed) for r in rk.Experiment(hello, jobs=3).run()] == \
+        [(r.case, r.seed, r.passed) for r in rk.Experiment(hello, jobs=1).run()]
+
+
 def test_a_simulation_plays_a_scenario_with_a_backend(desk):
     result = rk.run(desk / "scenarios/desk_external.scenario.yaml", backend=Desk(), seed=4)
     assert result.passed and result.seed == 4 and result.outcome == "stop condition"

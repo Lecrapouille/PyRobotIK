@@ -14,6 +14,7 @@ import json
 import os
 import sys
 from collections.abc import Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import _host, _native, _viewer
@@ -170,11 +171,16 @@ class Experiment:
             values to try; a single value is used in every run.
         backend: Your simulator, for scenarios whose physics is `backend: external` (see `Simulation`).
         executable: The path of robotik-run; None looks in the folder of ROBOTIK_BIN, then on the PATH.
-        verbose: Print what robotik-run prints.
+        verbose: Print what robotik-run prints. The runs are then played one at a time, so that the output of a run
+            is not mixed with another.
+        jobs: How many runs are played at the same time; None (the default): one per core of the computer; 1: one
+            after the other. Each run is its own simulation, so the report is the same, in the same order. The runs
+            of a scenario play in threads of this process (or in as many robotik-run), those of an experiment file
+            in robotik-run (`--jobs`). With `backend`, one run at a time: your simulator plays one run.
 
     Raises:
-        ValueError: `seeds` or `inputs` are given with an experiment file (the file lists its runs), or `path` is a
-            factory.
+        ValueError: `seeds` or `inputs` are given with an experiment file (the file lists its runs), `path` is a
+            factory, or `jobs` is not positive.
     """
 
     def __init__(
@@ -186,7 +192,10 @@ class Experiment:
         backend: Backend | None = None,
         executable: str | os.PathLike | None = None,
         verbose: bool = False,
+        jobs: int | None = None,
     ):
+        if jobs is not None and int(jobs) < 1:
+            raise ValueError(f"jobs={jobs}: at least 1 run at a time, or None for one per core")
         if Path(path).name.endswith(FACTORY_SUFFIX):
             raise ValueError(f"{os.fspath(path)}: a factory has no report yet: play it with robotik-run")
         self.path = path
@@ -201,6 +210,8 @@ class Experiment:
         self.backend = backend
         self.executable = executable
         self.verbose = verbose
+        #: How many runs are played at the same time (None: one per core).
+        self.jobs = jobs
 
     def combinations(self) -> list[dict[str, _host.InputValue]]:
         """The values of the inputs of each run, in the order they are played (each one with every seed)."""
@@ -227,18 +238,35 @@ class Experiment:
             RobotikError: robotik-run is not found, a file or an input value does not load, or robotik-run crashed.
         """
         common = {"executable": self.executable, "verbose": self.verbose}
+        jobs = 1 if self.backend is not None or self.verbose else (self.jobs or os.cpu_count() or 1)
         if self.is_file:
             if self.backend is not None:
                 return Simulation(self.path, self.backend, **common).run()
-            return _host.play(self.path, **common)
+            return _host.play(self.path, jobs=jobs, **common)
+        combinations = self.combinations()
+        planned = [(values, seed) for values in combinations for seed in self.seeds]
+
+        def play(job: tuple[dict[str, _host.InputValue], int | None]) -> Result | _host.ConstraintError:
+            # A combination that breaks a constraint is not an error: it is skipped (with every seed).
+            try:
+                return run(self.path, seed=job[1], inputs=job[0], backend=self.backend, **common)
+            except _host.ConstraintError as refused:
+                return refused
+
+        if jobs == 1 or len(planned) <= 1:
+            played = [play(job) for job in planned]
+        else:
+            # rk_run (or robotik-run) does not hold the GIL while it plays: the threads play at the same time.
+            with ThreadPoolExecutor(max_workers=min(jobs, len(planned))) as pool:
+                played = list(pool.map(play, planned))
         results: list[Result] = []
         skipped: list[dict[str, str]] = []
-        for values in self.combinations():
-            try:
-                for seed in self.seeds:
-                    results.append(run(self.path, seed=seed, inputs=values, backend=self.backend, **common))
-            except _host.ConstraintError:
+        for k, values in enumerate(combinations):
+            outcomes = played[k * len(self.seeds):(k + 1) * len(self.seeds)]
+            if any(isinstance(outcome, _host.ConstraintError) for outcome in outcomes):
                 skipped.append({name: _host.text(value) for name, value in values.items()})
+            else:
+                results.extend(outcomes)
         name = results[0].scenario if results else Path(self.path).name
         return Report(name, results, skipped)
 

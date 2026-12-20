@@ -127,8 +127,10 @@ def play(
     inputs: Mapping[str, InputValue] | None = None,
     executable: str | os.PathLike | None = None,
     verbose: bool = False,
+    jobs: int = 1,
 ) -> Report:
-    """Play a scenario or an experiment with robotik-run and read its report.
+    """Play a scenario or an experiment with robotik-run and read its report. `jobs`: the runs of an experiment
+    played at the same time (0: one per core); with `verbose`, one at a time.
 
     Raises:
         RobotikError: robotik-run is not found, refused the file or the inputs, or crashed.
@@ -139,6 +141,8 @@ def play(
         command = [program, os.fspath(path), *arguments(seed, inputs), "--report", str(report)]
         if verbose:
             command.append("--trace")
+        elif jobs != 1:
+            command += ["--jobs", str(int(jobs))]
         quiet = None if verbose else subprocess.PIPE
         done = subprocess.run(command, stdout=None if verbose else subprocess.DEVNULL, stderr=quiet, text=True)
         if done.returncode not in PLAYED_EXIT_CODES or not report.exists():

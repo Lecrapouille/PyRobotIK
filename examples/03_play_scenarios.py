@@ -47,8 +47,8 @@ def play_once(view: rk.Window | rk.Plot | None) -> None:
 def play_many() -> None:
     """Play the scenario 60 times and save the report."""
     # Every combination of 2 hosts, 3 arrival times (s, before or after the appointment) and 10 seeds: 60 runs, as
-    # fast as possible, without a window. A run that passes with one seed can fail with another: that is what we
-    # look for.
+    # fast as possible, without a window, one per core at the same time (jobs=1: one after the other). A run that
+    # passes with one seed can fail with another: that is what we look for.
     experiment = rk.Experiment(SCENARIO,
                                inputs={"host": ["Martin", "Durand"], "arrival": [-600, 0, 600]},
                                seeds=range(10))

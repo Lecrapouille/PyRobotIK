@@ -79,6 +79,11 @@ def test_a_text_input_is_one_value_not_a_list_of_letters():
     assert rk.Experiment("x.scenario.yaml", inputs={"host": "Martin"}).combinations() == [{"host": "Martin"}]
 
 
+def test_an_experiment_plays_at_least_one_run_at_a_time():
+    with pytest.raises(ValueError, match="jobs=0"):
+        rk.Experiment("x.scenario.yaml", jobs=0)
+
+
 def test_an_experiment_file_lists_its_own_runs():
     with pytest.raises(ValueError, match="lists its runs"):
         rk.Experiment("x.experiment.yaml", seeds=[1, 2])
