@@ -96,6 +96,8 @@ env.close()
 
 A view only watches: the cameras of the robots get no pictures from it, so the robots see what they see without a view. A script gives the same results with and without its window, and an episode the same rewards. The test `test_a_view_does_not_change_the_run` checks it on PickAndPlace.
 
+The object that runs chooses whether the robot cameras see: `rk.Mission.load(path, view=window, cameras=True)` renders their pictures in the context of the window, as robotik-sim does, and `mission.robot.sensors["wrist_camera"].read()` gives them. The run can then differ from a run without cameras, because the perception sees real pictures. Without a view, `cameras=True` works too: the mission renders them in a context of its own ([Sensors and Camera](../reference/api.md#-sensors-and-camera)).
+
 ## 📈 Draw it with matplotlib
 
 `rk.Plot` is a simpler view, drawn by matplotlib. It needs no OpenGL: a laptop without a graphics card, a notebook, a machine over SSH. Install matplotlib (`pip install matplotlib`), then give the plot as `view=` where you gave a window. It takes the same arguments:

@@ -16,6 +16,7 @@ that links OpenGL); Python only says when.
 from __future__ import annotations
 
 import time
+import weakref
 from collections.abc import Sequence
 from ctypes import byref, c_double, c_uint8, c_void_p
 from typing import TYPE_CHECKING, Any
@@ -29,6 +30,9 @@ if TYPE_CHECKING:
 #: The most pictures per second a window draws by itself: the simulation runs as fast as before, the window shows
 #: where it is.
 FRAMES_PER_SECOND = 60.0
+
+#: The views whose OpenGL context is open: RobotIK has one context at a time.
+_OPEN: weakref.WeakSet[_View] = weakref.WeakSet()
 
 #: The most points a path keeps by default (`trail_points`): about 20 s of a moving tool at 0.01 s a step.
 TRAIL_POINTS = 2000
@@ -59,7 +63,7 @@ class _Watch:
         self._start: tuple[float, float] | None = None
         self._last_now = 0.0
 
-    def _maker(self) -> Any:
+    def _maker(self, cameras: bool = False) -> Any:
         """The maker for an `rk_*_open` call and the struct to keep while the call runs; (None, None): RobotIK opens
         the object without a view of its own."""
         return None, None
@@ -122,6 +126,7 @@ class _View(_Watch):
             raise RobotikError(f"{what}: {_native.viewer_error()}")
         super().__init__(grid, speed)
         self._pointer: c_void_p | None = c_void_p(handle)
+        _OPEN.add(self)
         if trail is not None or trail_points != TRAIL_POINTS:
             self.set_trail(trail, trail_points)
 
@@ -171,9 +176,10 @@ class _View(_Watch):
             raise RobotikError("the view is closed")
         return self._pointer
 
-    def _maker(self) -> Any:
-        """The maker for an `rk_*_open` call: a pointer to give, and the struct to keep while the call runs."""
-        maker = _native.viewer_library().rkv_maker(self._handle(), 0)
+    def _maker(self, cameras: bool = False) -> Any:
+        """The maker for an `rk_*_open` call: a pointer to give, and the struct to keep while the call runs. With
+        `cameras`, the scene it makes also renders the pictures of the robot cameras, in the context of this view."""
+        maker = _native.viewer_library().rkv_maker(self._handle(), int(cameras))
         return byref(maker), maker
 
     def _abandon(self) -> None:
@@ -200,6 +206,7 @@ class _View(_Watch):
         if getattr(self, "_pointer", None) is not None:
             _native.viewer_library().rkv_close(self._pointer)
             self._pointer = None
+            _OPEN.discard(self)
 
 
 class Window(_View):
@@ -334,6 +341,30 @@ def maker_of(view: _Watch | None, *, tiles: bool = False) -> Any:
     if not tiles and view.grid != (1, 1):
         raise ValueError(f"a grid {view.grid} shows the copies of an rl.VectorEnv: give this object a view of one tile")
     return view._maker()
+
+
+def eyes_maker(view: _Watch | None, cameras: bool) -> Any:
+    """The maker for an object opened with `cameras` (`Mission.load`, `run`): the pointer, the struct to keep, and
+    the private `Offscreen` the object closes after itself (None when there is none).
+
+    Without `cameras`, the maker of `view`. With them, the maker of `view` that also renders the cameras when the
+    view has an OpenGL context (`Window`, `Offscreen`); else an `Offscreen` of the object renders them.
+    """
+    pointer, kept = maker_of(view)
+    if not cameras:
+        return pointer, kept, None
+    if isinstance(view, _View):
+        pointer, kept = view._maker(cameras=True)
+        return pointer, kept, None
+    if len(_OPEN) > 0:
+        raise RobotikError(f"cameras=True: RobotIK has one OpenGL context at a time, and {next(iter(_OPEN))!r} holds "
+                           "it: give it as view=, or close it first")
+    try:
+        eyes = Offscreen()
+    except RobotikError as error:
+        raise RobotikError(f"cameras=True renders the robot cameras with OpenGL: {error}") from error
+    pointer, kept = eyes._maker(cameras=True)
+    return pointer, kept, eyes
 
 
 def count_tiles(view: _Watch | None) -> int:

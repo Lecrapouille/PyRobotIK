@@ -39,7 +39,7 @@ from ._host import RobotikError
 from ._mission import Mission
 from ._plot import Plot
 from ._report import Check, Report, Result
-from ._robot import Joint, JointLimits, Joints, Robot, RobotView
+from ._robot import Camera, Joint, JointLimits, Joints, Robot, RobotView, Sensor, Sensors
 from ._running import Experiment, run
 from ._simulation import Backend, Simulation, Snapshot
 from ._viewer import Offscreen, Window
@@ -48,14 +48,15 @@ from .external import Answer, ExternalError, Pose, Run, Sentence
 __version__ = "0.5.0"
 
 # The names live in private modules: show them as `pyrobotik.X` in messages, `help()` and tracebacks.
-for _public in (Backend, Check, Experiment, Joint, JointLimits, Joints, Mission, Offscreen, Plot, Report, Result,
-                Robot, RobotView, RobotikError, Simulation, Snapshot, Window, run):
+for _public in (Backend, Camera, Check, Experiment, Joint, JointLimits, Joints, Mission, Offscreen, Plot, Report, Result,
+                Robot, RobotView, RobotikError, Sensor, Sensors, Simulation, Snapshot, Window, run):
     _public.__module__ = __name__
 del _public
 
 __all__ = [
     "Answer",
     "Backend",
+    "Camera",
     "Check",
     "Experiment",
     "ExternalError",
@@ -72,6 +73,8 @@ __all__ = [
     "RobotView",
     "RobotikError",
     "Run",
+    "Sensor",
+    "Sensors",
     "Sentence",
     "Simulation",
     "Snapshot",

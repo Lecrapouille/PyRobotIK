@@ -187,3 +187,40 @@ def test_the_pace_starts_again_after_a_reset(monkeypatch):
         for step in range(1, 11):
             window._follow(0.05 * step)   # each episode starts again at 0.05 s, as after VectorEnv.reset()
     assert sum(slept) == pytest.approx(2 * 0.45)
+
+
+def test_the_cameras_see_only_when_the_mission_renders_them(offscreen, plugins):
+    scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_pddl.scenario.yaml"
+    with rk.Mission.load(scenario) as blind:
+        camera = blind.robot.sensors["wrist_camera"]
+        assert isinstance(camera, rk.Camera) and camera.type == "camera"
+        blind.step(0.01, 20)
+        assert camera.read() is None                    # as robotik-run: nothing renders the cameras
+    # The cameras render in the context of the view.
+    with rk.Mission.load(scenario, view=offscreen, cameras=True) as mission:
+        mission.step(0.01, 20)
+        picture = mission.robot.sensors["wrist_camera"].read()
+        assert picture.ndim == 3 and picture.shape[2] == 3 and picture.dtype == np.uint8
+        assert picture.any()
+    # Without a view, they need a context of the mission: RobotIK has one at a time.
+    with pytest.raises(rk.RobotikError, match="one OpenGL context"):
+        rk.Mission.load(scenario, cameras=True)
+
+
+def test_a_mission_without_a_view_renders_its_cameras_in_its_own_context(plugins):
+    scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_pddl.scenario.yaml"
+    try:
+        mission = rk.Mission.load(scenario, cameras=True)
+    except rk.RobotikError as error:
+        pytest.skip(f"no OpenGL context without a window: {error}")
+    with mission:
+        mission.step(0.01, 20)
+        picture = mission.robot.sensors["wrist_camera"].read()
+        assert picture.shape[2] == 3 and picture.any()
+    with rk.Offscreen():   # the context of the mission is closed with it
+        pass
+
+
+def test_cameras_are_refused_where_they_cannot_render(plugins):
+    with pytest.raises(ValueError, match="cameras"):
+        rk.run(plugins / "HelloWorld/scenarios/reach.scenario.yaml", cameras=True, executable="robotik-run")

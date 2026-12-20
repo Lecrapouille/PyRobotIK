@@ -38,6 +38,7 @@ def run(
     executable: str | os.PathLike | None = None,
     verbose: bool = False,
     view: _viewer._Watch | None = None,
+    cameras: bool = False,
 ) -> Result:
     """Play a scenario once and return its result.
 
@@ -71,24 +72,29 @@ def run(
         executable: The path of robotik-run; None looks in the folder of ROBOTIK_BIN, then on the PATH.
         verbose: Print the trace of the run (what each skill and the story do); with robotik-run, its report too.
         view: Shows the run in 3D: an `rk.Window` (a window, drawn during the run) or an `rk.Offscreen`. Needs the
-            native part; not with `backend` nor `executable`.
+            native part; not with `backend` nor `executable`. The view only watches: the run is the same with and
+            without it.
+        cameras: True renders the pictures of the robot cameras with OpenGL, as robotik-sim does, so the perception
+            of the scenario sees them; the run can then differ from robotik-run. False (the default): the cameras
+            get no picture, as in robotik-run. Needs the native part and a GPU; not with `backend` nor `executable`.
 
     Returns:
         The result of the run.
 
     Raises:
-        ValueError: `path` is an experiment or a factory: use `Experiment`; `view` is given with `backend` or
-            `executable`, or has a grid of more than one tile.
+        ValueError: `path` is an experiment or a factory: use `Experiment`; `view` or `cameras` is given with
+            `backend` or `executable`; `view` has a grid of more than one tile.
         RobotikError: robotik-run is not found, the scenario or an input value does not load (the message of RobotIK
-            says why), or robotik-run crashed.
+            says why), or robotik-run crashed; `cameras` is True and this computer has no GPU.
     """
     _refuse_experiment(path, "run() plays one scenario: use Experiment(path).run() for an experiment")
-    if view is not None and (backend is not None or executable is not None):
-        raise ValueError("a view shows a run that RobotIK simulates in this process: no backend, no executable")
+    if (view is not None or cameras) and (backend is not None or executable is not None):
+        what = "a view shows" if view is not None else "cameras render in"
+        raise ValueError(f"{what} a run that RobotIK simulates in this process: no backend, no executable")
     if backend is not None:
         report = Simulation(path, backend, seed=seed, inputs=inputs, executable=executable, verbose=verbose).run()
-    elif executable is None and (view is not None or _native.available()):
-        report = _play_here(path, seed, inputs, verbose, view)
+    elif executable is None and (view is not None or cameras or _native.available()):
+        report = _play_here(path, seed, inputs, verbose, view, cameras)
     else:
         report = _host.play(path, seed=seed, inputs=inputs, executable=executable, verbose=verbose)
     if len(report) != 1:
@@ -102,6 +108,7 @@ def _play_here(
     inputs: Mapping[str, _host.InputValue] | None,
     verbose: bool,
     view: _viewer._Watch | None,
+    cameras: bool = False,
 ) -> Report:
     """Play a scenario in this process (rk_run of librobotik-c) and read its report."""
     lines = []
@@ -111,7 +118,7 @@ def _play_here(
             raise ValueError(f"input {name!r}: a name or a value on one line")
         lines.append(line)
     library = _native.library()
-    maker, _kept = _viewer.maker_of(view)
+    maker, _kept, eyes = _viewer.eyes_maker(view, cameras)
     stepped = (_native.STEPPED(lambda now, scene, _user: view._follow(now, scene)) if view is not None
                else _native.STEPPED())
     if verbose:
@@ -123,6 +130,8 @@ def _play_here(
     finally:
         # The run and the scene of the view are closed: the view waits for the next object.
         _viewer.abandon(view)
+        if eyes is not None:
+            eyes.close()
     if text is None:
         message = _native.error()
         error = _host.ConstraintError if _host.CONSTRAINT_MESSAGE in message else _host.RobotikError

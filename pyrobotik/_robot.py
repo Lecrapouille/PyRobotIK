@@ -10,10 +10,11 @@
 
 from __future__ import annotations
 
+import json
 import math
 import os
 from collections.abc import Iterator, Mapping, Sequence
-from ctypes import byref, c_char_p, c_double, c_void_p
+from ctypes import byref, c_char_p, c_double, c_uint8, c_void_p
 from dataclasses import dataclass
 from typing import Any
 
@@ -21,7 +22,7 @@ from . import _native, _viewer
 from ._host import RobotikError
 from .external import Pose
 
-__all__ = ["Joint", "JointLimits", "Joints", "Robot", "RobotView"]
+__all__ = ["Camera", "Joint", "JointLimits", "Joints", "Robot", "RobotView", "Sensor", "Sensors"]
 
 #: The kinds of handle the native joint functions take.
 ALONE, IN_SCENARIO = 0, 1
@@ -220,11 +221,114 @@ class Joints(Mapping[str, Joint]):
         return f"Joints({self.names})"
 
 
+class Sensor:
+    """A sensor of a robot, as its robot file names it (`robot.sensors["wrist_imu"]`).
+
+    Only a camera gives its measures for now (`Camera.read`); `read` of the other sensors raises.
+    """
+
+    def __init__(self, owner: _Body, name: str, kind: str):
+        self._owner = owner
+        #: The name of the sensor in the robot file.
+        self.name = name
+        #: What it measures: "camera", "imu", "range", "force_torque", "microphone" or "sensor".
+        self.type = kind
+
+    def read(self) -> Any:
+        """The last measure of the sensor.
+
+        Raises:
+            RobotikError: Reading this type of sensor is not available yet; only a camera gives its measures.
+        """
+        raise RobotikError(f"sensor {self.name!r}: reading a sensor of type {self.type!r} is not available yet")
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.name!r})"
+
+
+class Camera(Sensor):
+    """A camera of a robot: `read()` gives its last picture.
+
+    A camera has a picture only when the object renders the cameras: `Mission.load(..., cameras=True)`. Without it,
+    the robot is blind, as in robotik-run, and `read()` gives None.
+
+    Example (it needs a GPU, so it is not a doctest; tests/test_viewer.py runs the same)::
+
+        with rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml", cameras=True) as mission:
+            mission.step(0.01, 20)
+            print(mission.robot.sensors["wrist_camera"].read().shape)     # (240, 320, 3)
+    """
+
+    def read(self) -> Any:
+        """The last picture of the camera, rows from the top.
+
+        Returns:
+            A numpy array (height, width, 3) of uint8 for colours, (height, width, 1) for gray; bytes in the same
+            order when numpy is missing. None when the camera has no picture yet, or when the object does not
+            render the cameras (`cameras=False`).
+        """
+        library = _native.library()
+        info = (c_double * 4)()
+        name = self.name.encode()
+        status = _native.check(library.rk_camera_frame(self._owner._handle(), self._owner._kind, name, info, None, 0),
+                               f"camera {self.name!r}")
+        if status == 0:
+            return None
+        width, height, channels = (int(value) for value in info[:3])
+        buffer = (c_uint8 * (width * height * channels))()
+        status = _native.check(library.rk_camera_frame(self._owner._handle(), self._owner._kind, name, info, buffer,
+                                                       len(buffer)), f"camera {self.name!r}")
+        if status == 0:
+            return None
+        try:
+            import numpy
+        except ImportError:
+            return bytes(buffer)
+        return numpy.frombuffer(buffer, dtype=numpy.uint8).reshape(height, width, channels).copy()
+
+
+class Sensors(Mapping[str, Sensor]):
+    """The sensors of a robot by name, in the order of its robot file (`robot.sensors`). A robot opened alone from
+    its model has none."""
+
+    def __init__(self, owner: _Body):
+        text = _native.library().rk_sensors(owner._handle(), owner._kind)
+        if text is None:
+            raise RobotikError(f"sensors: {_native.error()}")
+        self._sensors = {
+            entry["name"]: (Camera if entry["type"] == "camera" else Sensor)(owner, entry["name"], entry["type"])
+            for entry in json.loads(text)
+        }
+
+    def __getitem__(self, name: str) -> Sensor:
+        try:
+            return self._sensors[name]
+        except KeyError:
+            raise KeyError(f"no sensor {name!r}; the sensors are {list(self._sensors)}") from None
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._sensors)
+
+    def __len__(self) -> int:
+        return len(self._sensors)
+
+    def __repr__(self) -> str:
+        return f"Sensors({list(self._sensors)})"
+
+
 class _Body:
-    """What a robot alone and the robot of a scenario share: joints and kinematics."""
+    """What a robot alone and the robot of a scenario share: joints, sensors and kinematics."""
 
     _kind = ALONE
     _tool = "tool0"
+    _sensors: Sensors | None = None
+
+    @property
+    def sensors(self) -> Sensors:
+        """The sensors of the robot by name: `robot.sensors["wrist_camera"].read()`."""
+        if self._sensors is None:
+            self._sensors = Sensors(self)
+        return self._sensors
 
     def _handle(self) -> c_void_p:
         raise NotImplementedError

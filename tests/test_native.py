@@ -130,3 +130,9 @@ def test_an_environment_has_the_api_of_gymnasium(plugins):
     observation, reward, terminated, truncated, info = env.step(env.action_low * 0)
     assert isinstance(reward, float) and not terminated and not truncated
     env.close()
+
+
+def test_a_robot_opened_alone_has_no_sensor(arm):
+    assert len(arm.sensors) == 0
+    with pytest.raises(KeyError, match="no sensor 'wrist_camera'"):
+        arm.sensors["wrist_camera"]

@@ -31,7 +31,7 @@ pyrobotik/_running.py   run() (in the process with rk_run, else robotik-run), Ex
 pyrobotik/_simulation.py Simulation, Backend, Snapshot (private module, public names)
 pyrobotik/external.py   Session and the protocol types (public module)
 pyrobotik/_native.py    load librobotik-c.so (and librobotik-viewer-c.so) of the RobotIK build with ctypes (private)
-pyrobotik/_robot.py     Robot, Joints, Joint, RobotView (private module, public names)
+pyrobotik/_robot.py     Robot, Joints, Joint, RobotView, Sensors, Sensor, Camera (private module, public names)
 pyrobotik/_mission.py   Mission (private module, public names)
 pyrobotik/rl.py         VectorEnv, Environment (public module, needs numpy)
 pyrobotik/_viewer.py    Window, Offscreen: the 3D view given as view= (private module, public names)

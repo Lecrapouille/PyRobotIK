@@ -92,7 +92,7 @@ classDiagram
 
 ## ▶ run
 
-`rk.run(path, *, seed=None, inputs=None, backend=None, executable=None, verbose=False, view=None) -> Result`
+`rk.run(path, *, seed=None, inputs=None, backend=None, executable=None, verbose=False, view=None, cameras=False) -> Result`
 
 Plays one scenario once and returns its result. A failed assertion gives a `Result` whose `passed` is False; an error is a run that could not be played. When the native part is built and `executable` is not given, the run happens in your process, with the same loop as `robotik-run`: same step, same timeout, same result. Else `robotik-run` plays it. In your process, a plugin that crashes stops Python too; give `executable` to keep a run in its own program.
 
@@ -105,8 +105,9 @@ Plays one scenario once and returns its result. A failed assertion gives a `Resu
 | `executable` | The path of `robotik-run`: the run then happens in that program. None plays it in your process when the native part is built, else looks for `robotik-run` in the folder of the environment variable `ROBOTIK_BIN`, then on the `PATH` |
 | `verbose` | Print the trace of the run (what the story and each skill did); with `robotik-run`, its report too |
 | `view` | A `Window` (a window drawn during the run), an `Offscreen` ([Window and Offscreen](#-window-and-offscreen)) or a `Plot` ([Plot](#-plot)); needs the native part, not with `backend` nor `executable` |
+| `cameras` | True renders the pictures of the robot cameras, so the perception of the scenario sees them ([Cameras](#-sensors-and-camera)); False, the default, plays the run of robotik-run. Needs the native part and a GPU, not with `backend` nor `executable` |
 
-Raises `ValueError` for an experiment or a factory file, or a `view` with `backend` or `executable`, `RobotikError` when the run cannot be played ([Errors](errors.md)).
+Raises `ValueError` for an experiment or a factory file, or a `view` or `cameras` with `backend` or `executable`, `RobotikError` when the run cannot be played ([Errors](errors.md)).
 
 ## 🔁 Experiment
 
@@ -194,6 +195,7 @@ One robot alone, simulated by MuJoCo in your process: no scenario, no other obje
 | Name | Meaning |
 |------|---------|
 | `joints` | The `Joints` of the robot |
+| `sensors` | The `Sensors` of the robot; a robot opened from its model alone has none ([Sensors and Camera](#-sensors-and-camera)) |
 | `time` | The simulated time since the start (s) |
 | `tool` | The frame of the tool (`"tool0"`): the default frame of `fk`, `ik` and `pose` |
 | `step(dt=0.01, count=1)` | Advance by `count` steps of `dt` seconds. Raises `RobotikError` when `dt` is not positive, or when the backend lost the robot (the steps after it are not made) |
@@ -228,15 +230,33 @@ One robot alone, simulated by MuJoCo in your process: no scenario, no other obje
 | `release()` | Stop commanding it: it moves freely (gravity, contacts) |
 | `reached(tolerance=0.01)` | At its target within `tolerance`, and stopped |
 
-## 🎯 Mission
+## 📷 Sensors and Camera
 
-`rk.Mission.load(path, *, seed=None, view=None)`
-
-A scenario played in your process, one step at a time: its world, its robot, its controller (behavior tree or planner), its assertions. A `with` block closes it. `view` shows it in 3D, framed as its package asks ([Window and Offscreen](#-window-and-offscreen)).
+`robot.sensors` is a mapping from name to `Sensor`, in the order of the robot file: `robot.sensors["wrist_camera"]`, `len(robot.sensors)`. A camera is a `Camera`.
 
 | Name | Meaning |
 |------|---------|
-| `robot` | A `RobotView` of the robot of the scenario: `joints`, `fk`, `ik`, `pose`, `tool`, as for `Robot`; no `step`, the clock is the one of the mission |
+| `name` | The name of the sensor in the robot file |
+| `type` | What it measures: `"camera"`, `"imu"`, `"range"`, `"force_torque"`, `"microphone"` or `"sensor"` |
+| `read()` | For a `Camera`: its last picture, a numpy array (height, width, 3) of uint8 for colours, (height, width, 1) for gray, rows from the top (bytes without numpy). None when it has no picture. For the other sensors: `RobotikError`, not available yet |
+
+A camera has a picture only when the object renders the cameras: `rk.Mission.load(path, cameras=True)`. RobotIK then renders each camera with OpenGL after the steps, as robotik-sim does, and the perception of the scenario sees these pictures. The run can then differ from a run of robotik-run, where the robots are blind. With a `Window` or an `Offscreen` as `view`, the cameras render in its context. Without one (no view, or a `Plot`), the mission opens its own context without a screen and closes it with itself. RobotIK has one OpenGL context at a time: if another `Window` or `Offscreen` is open, give it as `view`. Step the mission in the thread that opened it.
+
+```python
+with rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml", cameras=True) as mission:
+    mission.step(0.01, 20)
+    picture = mission.robot.sensors["wrist_camera"].read()     # (240, 320, 3)
+```
+
+## 🎯 Mission
+
+`rk.Mission.load(path, *, seed=None, view=None, cameras=False)`
+
+A scenario played in your process, one step at a time: its world, its robot, its controller (behavior tree or planner), its assertions. A `with` block closes it. `view` shows it in 3D, framed as its package asks ([Window and Offscreen](#-window-and-offscreen)). `cameras=True` renders the pictures of the robot cameras ([Sensors and Camera](#-sensors-and-camera)).
+
+| Name | Meaning |
+|------|---------|
+| `robot` | A `RobotView` of the robot of the scenario: `joints`, `sensors`, `fk`, `ik`, `pose`, `tool`, as for `Robot`; no `step`, the clock is the one of the mission |
 | `time` | The simulated time since the reset (s) |
 | `status` | The state of the controller: `"IDLE"`, `"RUNNING"`, `"SUCCESS"`, `"FAILURE"` |
 | `finished` | True once the scenario ended: its controller ended, its `stop_when` held, or its `timeout` passed |

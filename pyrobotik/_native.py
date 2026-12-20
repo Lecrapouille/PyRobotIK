@@ -91,6 +91,8 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_pool_joint_limits": (c_int, [c_void_p, _DOUBLES, _DOUBLES]),
     "rk_robot_scene": (c_void_p, [c_void_p]),
     "rk_simulation_scene": (c_void_p, [c_void_p]),
+    "rk_sensors": (c_char_p, [c_void_p, c_int]),
+    "rk_camera_frame": (c_int, [c_void_p, c_int, c_char_p, _DOUBLES, POINTER(c_uint8), c_longlong]),
     "rk_pool_scene": (c_void_p, [c_void_p, c_int]),
     "rk_scene_bodies": (c_char_p, [c_void_p]),
     "rk_scene_poses": (c_int, [c_void_p, _DOUBLES, c_int]),

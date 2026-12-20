@@ -53,10 +53,11 @@ class Mission:
         self.path = path
         self._robot: RobotView | None = None
         self._view = view
+        self._eyes: _viewer.Offscreen | None = None
 
     @classmethod
     def load(cls, path: str | os.PathLike, *, seed: int | None = None,
-             view: _viewer._Watch | None = None) -> Mission:
+             view: _viewer._Watch | None = None, cameras: bool = False) -> Mission:
         """Open a scenario of a RobotIK package and start it (its clock at 0).
 
         Args:
@@ -64,20 +65,30 @@ class Mission:
             seed: The seed of the random draws; None takes the seed of the scenario file.
             view: Shows the scenario in 3D, framed as its package asks: an `rk.Window` (a window, drawn by
                 itself after the steps, in `run` and `achieve` too) or an `rk.Offscreen` (pictures without a
-                screen, `picture`). None: no view.
+                screen, `picture`). None: no view. The view only watches: the run is the same with and without it.
+            cameras: True renders the pictures of the robot cameras with OpenGL, as robotik-sim does: the
+                perception of the scenario sees them, and `robot.sensors[name].read()` gives them. The run can then
+                differ from a run without cameras. False (the default): the cameras get no picture, as in
+                robotik-run. With a `Window` or an `Offscreen`, the cameras render in its context; else the mission
+                opens its own context without a screen, which needs no other `Window` or `Offscreen` open. Step the mission in the thread that opened it.
 
         Raises:
             ValueError: `view` has a grid of more than one tile (a grid is for an `rl.VectorEnv`).
-            RobotikError: The scenario or its package does not load; the native part is not built.
+            RobotikError: The scenario or its package does not load; the native part is not built; `cameras` is
+                True and this computer has no GPU, or the view part of RobotIK is not built.
         """
         library = _native.library()
-        maker, _kept = _viewer.maker_of(view)
+        maker, _kept, eyes = _viewer.eyes_maker(view, cameras)
         handle = library.rk_simulation_open(os.fspath(path).encode(), _native.plugins_folder(), maker)
         if not handle:
             _viewer.abandon(view)
+            if eyes is not None:
+                eyes.close()
             raise RobotikError(f"Mission.load({os.fspath(path)!r}): {_native.error()}")
         mission = cls(handle, os.fspath(path), view)
+        mission._eyes = eyes
         _viewer.adopt(view, mission)
+        _viewer.adopt(eyes, mission)
         mission.reset(seed)
         return mission
 
@@ -256,8 +267,13 @@ class Mission:
         if getattr(self, "_pointer", None) is not None:
             if self._view is not None:
                 self._view._detach(self)
+            if self._eyes is not None:
+                self._eyes._detach(self)
             _native.library().rk_simulation_close(self._pointer)
             self._pointer = None
+            if self._eyes is not None:
+                self._eyes.close()
+                self._eyes = None
 
     def __enter__(self) -> Mission:
         return self
