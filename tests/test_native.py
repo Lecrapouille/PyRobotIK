@@ -136,3 +136,15 @@ def test_a_robot_opened_alone_has_no_sensor(arm):
     assert len(arm.sensors) == 0
     with pytest.raises(KeyError, match="no sensor 'wrist_camera'"):
         arm.sensors["wrist_camera"]
+
+
+def test_a_copy_that_fails_in_a_cpp_thread_raises_and_python_goes_on(plugins):
+    np = pytest.importorskip("numpy")
+    # The skills of this scenario take the arm after a few steps: the actions of the pool may not command it.
+    scenario = plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"
+    with rk.rl.VectorEnv(scenario, count=2, threads=2) as env:
+        env.reset()
+        actions = np.zeros((2, env.action_size), dtype=np.float32)
+        with pytest.raises(rk.RobotikError, match="environment 0 of the pool: .*held by skill"):
+            for _ in range(40):
+                env.step(actions)
