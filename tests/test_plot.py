@@ -85,7 +85,7 @@ def test_a_figure_closed_by_the_user_stops_the_run(plugins):
                 close_by_user(plot)
 
         plot._follow = closed_at_one_second
-        with pytest.raises(KeyboardInterrupt, match="closed the Plot"):
+        with pytest.raises(SystemExit):
             rk.run(plugins / "Reception/scenarios/check_in.scenario.yaml", seed=3, view=plot)
         assert 1.0 <= plot._now < 1.1   # the run stopped at the next step, not at its end
 
@@ -95,7 +95,7 @@ def test_a_mission_goes_on_without_a_figure_closed_by_the_user(plugins):
         with rk.Mission.load(plugins / "HelloWorld/scenarios/hello.scenario.yaml", view=plot) as mission:
             mission.step(count=2)
             close_by_user(plot)
-            with pytest.raises(KeyboardInterrupt):
+            with pytest.raises(SystemExit):
                 mission.step(count=5)
             mission.step(count=5)   # caught: the steps go on without the figure, once
             assert not plot.is_open

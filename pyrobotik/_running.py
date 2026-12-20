@@ -121,7 +121,7 @@ def _play_here(
         lines.append(line)
     library = _native.library()
     maker, _kept, eyes = _viewer.eyes_maker(view, cameras)
-    # An exception of the view (KeyboardInterrupt: the user closed it) cannot cross the C++ of rk_run: keep it, stop
+    # An exception of the view (SystemExit: the user closed it) cannot cross the C++ of rk_run: keep it, stop
     # the run, and raise it when rk_run returns.
     raised: list[BaseException] = []
 

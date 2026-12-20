@@ -99,10 +99,11 @@ class _Watch:
             time.sleep(ahead)
 
     def _interrupt(self) -> None:
-        """The user closed the view: stop the program as Ctrl+C does, once. Steps after it go on without the view."""
+        """The user closed the view: end the program without a message (SystemExit 0), once. Steps after it, when
+        the program catches it, go on without the view."""
         if not self._interrupted:
             self._interrupted = True
-            raise KeyboardInterrupt(f"the user closed the {type(self).__name__}")
+            raise SystemExit(0)
 
     def _due(self) -> bool:
         """True when the last picture is older than one frame."""
@@ -241,8 +242,9 @@ class Window(_View):
                 print(mission.run().passed)
 
     Open the window before the object, and step the object in the thread that opened it. When the user closes
-    the window, it goes from the screen and the next step raises KeyboardInterrupt, as Ctrl+C does: the program
-    stops. To go on without the window, catch it: `is_open` is then False and the steps do not wait any more.
+    the window, it goes from the screen and the next step raises SystemExit(0): the program ends, as an
+    application does when its window closes, and the `with` blocks close what they opened. To go on without the
+    window, catch it: `is_open` is then False and the steps do not wait any more.
 
     Args:
         title: The title of the window.

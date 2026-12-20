@@ -312,7 +312,7 @@ The 3D view of RobotIK, the scene of robotik-sim without its panels. Give one as
 
 The cameras of the robots never see the path nor the marks: they help you, not the robot.
 
-A `Window` is a window. The object draws it by itself after its steps, at most 60 times a second. The left button of the mouse turns the camera, the right button moves it, the wheel brings it closer. When the user closes the window, the next step raises `KeyboardInterrupt`, as Ctrl+C does; catch it to go on without the window. An `Offscreen` has no window: it needs only a GPU and EGL (Linux), for a server or a test, and the object gives pictures (`picture`).
+A `Window` is a window. The object draws it by itself after its steps, at most 60 times a second. The left button of the mouse turns the camera, the right button moves it, the wheel brings it closer. When the user closes the window, the next step raises `SystemExit(0)`: the program ends; catch it to go on without the window. An `Offscreen` has no window: it needs only a GPU and EGL (Linux), for a server or a test, and the object gives pictures (`picture`).
 
 | Name | Meaning |
 |------|---------|
