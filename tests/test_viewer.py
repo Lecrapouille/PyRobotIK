@@ -245,3 +245,11 @@ def test_every_copy_of_a_vector_env_sees_with_cameras(offscreen, plugins):
         blind.step(np.zeros((2, blind.action_size), dtype=np.float32))
         blind.step(np.zeros((2, blind.action_size), dtype=np.float32))
         assert blind.camera("wrist_camera") is None
+
+
+def test_pick_and_place_passes_with_its_camera(offscreen, plugins):
+    # The perception reads real pictures: the cup that hides the cube near the grasp must not move the belief.
+    scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_pddl.scenario.yaml"
+    with rk.Mission.load(scenario, view=offscreen, cameras=True) as mission:
+        result = mission.run()
+    assert result.passed, result.failures
