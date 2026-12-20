@@ -267,7 +267,7 @@ A scenario played in your process, one step at a time: its world, its robot, its
 | `success`, `failure` | Added to the reward when the scenario ends and passes, or fails |
 | `control_period`, `physics_step` | The time between two actions, and the step of the physics (s) |
 | `max_steps` | Actions per episode before it is cut (`truncated`); 0: the scenario alone ends it |
-| `view` | A `Window`, an `Offscreen` or a `Plot` that shows copy 0, or the first copies side by side with a `grid`; give a `Window` or an `Offscreen` with `cameras=False` (the default) |
+| `view` | A `Window`, an `Offscreen` or a `Plot` that shows copy 0, or the first copies side by side with a `grid` |
 
 | Name | Meaning |
 |------|---------|
@@ -283,7 +283,7 @@ A scenario played in your process, one step at a time: its world, its robot, its
 
 ## 🪟 Window and Offscreen
 
-`rk.Window(title="RobotIK", width=1280, height=720, *, cameras=False, speed=None, grid=(1, 1), trail=None, trail_points=2000)` and `rk.Offscreen(*, cameras=False, grid=(1, 1), trail=None, trail_points=2000)`
+`rk.Window(title="RobotIK", width=1280, height=720, *, speed=None, grid=(1, 1), trail=None, trail_points=2000)` and `rk.Offscreen(*, grid=(1, 1), trail=None, trail_points=2000)`
 
 The 3D view of RobotIK, the scene of robotik-sim without its panels. Give one as `view=` when you open a `Robot`, a `Mission` or a `VectorEnv`: the robots load their 3D models into it, so it cannot be added later. Open it first, and step the object in the thread that opened it. Close the object before its view; a `with` block closes it.
 
@@ -293,7 +293,6 @@ A `Window` is a window. The object draws it by itself after its steps, at most 6
 
 | Name | Meaning |
 |------|---------|
-| `cameras` | True gives their pictures to the cameras of the robots, as robotik-sim does. False only watches: the robots see what they see without a view, so the run is the same with and without it |
 | `grid` | The tiles across and down. (1, 1) shows one object; a larger grid shows the first copies of a `VectorEnv` side by side, and the other objects refuse it (`ValueError`) |
 | `trail`, `trail_points` | A link of the URDF of the robots (`"tool0"`) whose path the view draws, a line of one colour per robot; None: no path. A path keeps at most `trail_points` points (2 or more, else `ValueError`): a point when the frame moved by 1 mm, the oldest go first. It starts again when the object is reset |
 | `set_trail(frame, points=2000)` | Change the path drawn, now and for the objects opened later; `frame=None` removes it |
@@ -308,7 +307,7 @@ A `Window` is a window. The object draws it by itself after its steps, at most 6
 
 `rk.Plot(title="RobotIK", width=800, height=800, *, speed=None, grid=(1, 1), trail=None, trail_points=2000)`
 
-A simple 3D view drawn by matplotlib (`pip install matplotlib`, or the extra `plot`). It needs no OpenGL: a laptop, a notebook, a remote machine. Give it as `view=` like a `Window`, to a `Robot`, a `Mission`, a `VectorEnv` or `rk.run`; it takes the same arguments, except `cameras`. RobotIK opens the object without a view of its own. After the steps, the plot reads the bodies and their poses from the object, at most 25 times a second, and moves its lines.
+A simple 3D view drawn by matplotlib (`pip install matplotlib`, or the extra `plot`). It needs no OpenGL: a laptop, a notebook, a remote machine. Give it as `view=` like a `Window`, to a `Robot`, a `Mission`, a `VectorEnv` or `rk.run`; it takes the same arguments. RobotIK opens the object without a view of its own. After the steps, the plot reads the bodies and their poses from the object, at most 25 times a second, and moves its lines.
 
 It draws the links of each robot as a line, the boxes and bins of the world file as their edges, in their colour, and each person as a stick of 1.75 m, with its name. It does not draw the meshes, nor what the cameras of the robots see. With the backend Agg of matplotlib (no screen, `MPLBACKEND=Agg`), it opens no window and only gives pictures (`picture`).
 

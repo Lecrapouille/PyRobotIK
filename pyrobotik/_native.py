@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 BUILD_FILE = HERE / "_robotik_build.json"
 DATA_VARIABLE = "ROBOTIK_DATA"
 #: The version of robotik_c.h this module was written for (RK_API_VERSION).
-API_VERSION = 2
+API_VERSION = 3
 #: rk_status of robotik_c.h.
 ERROR, OK, UNHEALTHY = -1, 0, 1
 
@@ -99,10 +99,10 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
 #: The functions of robotik_viewer_c.h (librobotik-viewer-c.so).
 _VIEWER_SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rkv_last_error": (c_char_p, []),
-    "rkv_window_open": (c_void_p, [c_char_p, c_int, c_int, c_int, c_int, c_int]),
-    "rkv_offscreen_open": (c_void_p, [c_int, c_int, c_int]),
+    "rkv_window_open": (c_void_p, [c_char_p, c_int, c_int, c_int, c_int]),
+    "rkv_offscreen_open": (c_void_p, [c_int, c_int]),
     "rkv_close": (None, [c_void_p]),
-    "rkv_maker": (ViewMaker, [c_void_p]),
+    "rkv_maker": (ViewMaker, [c_void_p, c_int]),
     "rkv_detach": (None, [c_void_p]),
     "rkv_draw": (c_int, [c_void_p, c_double]),
     "rkv_is_open": (c_int, [c_void_p]),

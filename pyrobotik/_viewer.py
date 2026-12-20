@@ -173,7 +173,7 @@ class _View(_Watch):
 
     def _maker(self) -> Any:
         """The maker for an `rk_*_open` call: a pointer to give, and the struct to keep while the call runs."""
-        maker = _native.viewer_library().rkv_maker(self._handle())
+        maker = _native.viewer_library().rkv_maker(self._handle(), 0)
         return byref(maker), maker
 
     def _abandon(self) -> None:
@@ -209,7 +209,8 @@ class Window(_View):
     window by itself after its steps, at most 60 times a second. With `grid=(4, 4)`, the window shows the first 16
     copies of an `rl.VectorEnv` side by side; the mouse moves the cameras of every tile together. By default the simulation runs as fast as without
     the window, often much faster than real time; give `speed=1.0` to watch it at the pace of the clock. The left
-    button of the mouse turns the camera, the right button moves it, the wheel brings it closer.
+    button of the mouse turns the camera, the right button moves it, the wheel brings it closer. The window only
+    watches: the robots see what they see without it, so the run is the same with and without the window.
 
     Example (it needs a screen, so it is not a doctest)::
 
@@ -226,9 +227,6 @@ class Window(_View):
         title: The title of the window.
         width: The width of the window, in pixels of the screen.
         height: The height of the window.
-        cameras: True gives their pictures to the cameras of the robots, as robotik-sim does. False (the default)
-            only watches: the robots see what they see without a view, so the run is the same with and without
-            the window.
         speed: None (the default): the steps do not wait. A number: the steps wait so that the simulation goes
             this many times as fast as the clock of the wall (1.0: real time, 0.5: half speed). Only the pace
             changes, not the run.
@@ -245,7 +243,7 @@ class Window(_View):
 
     _live = True
 
-    def __init__(self, title: str = "RobotIK", width: int = 1280, height: int = 720, *, cameras: bool = False,
+    def __init__(self, title: str = "RobotIK", width: int = 1280, height: int = 720, *,
                  speed: float | None = None, grid: tuple[int, int] = (1, 1), trail: str | None = None,
                  trail_points: int = TRAIL_POINTS):
         if speed is not None and not speed > 0.0:
@@ -253,8 +251,7 @@ class Window(_View):
         if int(trail_points) < 2:
             raise ValueError("a path keeps 2 points or more")
         columns, rows = _grid(grid)
-        handle = _native.viewer_library().rkv_window_open(title.encode(), int(width), int(height), int(cameras),
-                                                          columns, rows)
+        handle = _native.viewer_library().rkv_window_open(title.encode(), int(width), int(height), columns, rows)
         super().__init__(handle, "Window", (columns, rows), trail, trail_points, speed)
 
     @property
@@ -295,7 +292,6 @@ class Offscreen(_View):
                 print(robot.picture(320, 240).shape)        # (240, 320, 3)
 
     Args:
-        cameras: As for `Window`.
         grid: As for `Window`: a picture of an `rl.VectorEnv` then holds its first copies side by side.
         trail: As for `Window`.
         trail_points: As for `Window`.
@@ -305,12 +301,12 @@ class Offscreen(_View):
         RobotikError: No GPU or no EGL on this computer, or the view part of RobotIK is not built.
     """
 
-    def __init__(self, *, cameras: bool = False, grid: tuple[int, int] = (1, 1), trail: str | None = None,
+    def __init__(self, *, grid: tuple[int, int] = (1, 1), trail: str | None = None,
                  trail_points: int = TRAIL_POINTS):
         if int(trail_points) < 2:
             raise ValueError("a path keeps 2 points or more")
         columns, rows = _grid(grid)
-        handle = _native.viewer_library().rkv_offscreen_open(int(cameras), columns, rows)
+        handle = _native.viewer_library().rkv_offscreen_open(columns, rows)
         super().__init__(handle, "Offscreen", (columns, rows), trail, trail_points)
 
     def __repr__(self) -> str:

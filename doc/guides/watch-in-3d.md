@@ -94,9 +94,7 @@ env.close()
 
 ## 👁 The view does not change the run
 
-By default, a view only watches (`cameras=False`): the cameras of the robots get no pictures from it, so the robots see what they see without a view. A script gives the same results with and without its window, and an episode the same rewards. The test `test_a_view_does_not_change_the_run` checks it on PickAndPlace.
-
-`rk.Window(..., cameras=True)` gives the robot cameras their pictures, as robotik-sim does. The run can then differ from a run without a view, because the perception sees real pictures.
+A view only watches: the cameras of the robots get no pictures from it, so the robots see what they see without a view. A script gives the same results with and without its window, and an episode the same rewards. The test `test_a_view_does_not_change_the_run` checks it on PickAndPlace.
 
 ## 📈 Draw it with matplotlib
 

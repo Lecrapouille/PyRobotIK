@@ -96,8 +96,8 @@ class VectorEnv:
         max_steps: Actions per episode before it is cut (`truncated`); 0: no cut, the scenario ends it.
         view: Shows copies in 3D: an `rk.Window` (a window, drawn by itself after the steps) or an `rk.Offscreen`
             (pictures, `picture`). A view of one tile shows copy 0; a `grid=(4, 4)` shows the first 16 copies side
-            by side. Give one whose `cameras` is False (the default): the copies shown then learn as the others,
-            and their steps on the C++ threads use no GPU. None: no view.
+            by side. The view only watches: the copies shown learn as the others, and their steps on the C++
+            threads use no GPU. None: no view.
 
     Raises:
         RobotikError: The scenario does not load, a condition does not compile, numpy or the native part is

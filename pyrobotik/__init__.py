@@ -45,7 +45,7 @@ from ._simulation import Backend, Simulation, Snapshot
 from ._viewer import Offscreen, Window
 from .external import Answer, ExternalError, Pose, Run, Sentence
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 # The names live in private modules: show them as `pyrobotik.X` in messages, `help()` and tracebacks.
 for _public in (Backend, Check, Experiment, Joint, JointLimits, Joints, Mission, Offscreen, Plot, Report, Result,
