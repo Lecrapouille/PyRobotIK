@@ -107,7 +107,9 @@ class VectorEnv:
 
     Raises:
         RobotikError: The scenario does not load, a condition does not compile, numpy or the native part is
-            missing; `cameras` is True and this computer has no GPU, or another `Window` or `Offscreen` is open
+            missing; the controller of the scenario runs skills that reserve the joints the actions command (give
+            a scenario for learning, without such a controller, as `PickAndPlace/scenarios/pick_and_place.rl.yaml`);
+            `cameras` is True and this computer has no GPU, or another `Window` or `Offscreen` is open
             and not given as `view`.
     """
 

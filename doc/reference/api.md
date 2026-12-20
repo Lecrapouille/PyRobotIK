@@ -275,7 +275,7 @@ A scenario played in your process, one step at a time: its world, its robot, its
 
 `rk.rl.VectorEnv(path, count=8, *, threads=0, seed=0, robot=None, observe=(), reward=None, success=0.0, failure=0.0, control_period=0.05, physics_step=0.01, max_steps=200, view=None, cameras=False)`
 
-`count` copies of a scenario, stepped together by C++ threads. It needs numpy. A copy whose episode ends starts again at once, with the next seed. The arrays are views on the memory of RobotIK: copy them to keep them after the next step.
+`count` copies of a scenario, stepped together by C++ threads. It needs numpy. The actions command the joints of the robot directly, so the scenario must not have a controller that runs skills on these joints: `VectorEnv` refuses one with `RobotikError` (a pick and place with a planner, for example); give a scenario for learning, as `PickAndPlace/scenarios/pick_and_place.rl.yaml`. A copy whose episode ends starts again at once, with the next seed. The arrays are views on the memory of RobotIK: copy them to keep them after the next step.
 
 | Argument | Meaning |
 |----------|---------|
