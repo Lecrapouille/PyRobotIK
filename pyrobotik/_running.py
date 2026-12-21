@@ -139,7 +139,7 @@ def _play_here(
                                          maker, stepped, None),
             view)
     finally:
-        # The run and the scene of the view are closed: the view waits for the next object.
+        # The run and its scene are closed: a Plot that read the scene forgets it.
         _viewer.abandon(view)
         if eyes is not None:
             eyes.close()

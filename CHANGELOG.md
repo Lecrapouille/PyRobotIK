@@ -22,6 +22,10 @@
 - `trail="tool0"` on `Window` and `Offscreen`, and `set_trail`: the view draws the path of a frame of each robot as a line. `mark(pose)` and `clear_marks()` draw the axes of a point. The cameras of the robots never see them. `examples/01_drive_robot.py --gui` draws the path of the tool and the target of `ik`.
 - Guide: Watch a robot in 3D.
 
+### Changed
+
+- A view of RobotIK (`Window`, `Offscreen`) is attached to the object after the open, and its scene leaves the view by itself when the object closes: PyRobotIK no longer calls `rkv_detach`, and an object opened after another one starts again at the first tile. An `rl.VectorEnv` of a sensed scenario opens once with a `Window` or an `Offscreen` (it was opened a second time with the eyes of the view); a `truth` pool still uses no GPU. RobotIK commit 6c7f528f or later; the C interface stays version 5.
+
 ### Removed
 
 - The examples `01a`, `01b`, `02a`, `02b`, `05a`, `05b` and `examples/_view3d.py` (matplotlib, `--save`): `01_drive_robot.py`, `02_plan_mission.py` and `05_rl_random_search.py` take `--gui` and show the window of RobotIK.

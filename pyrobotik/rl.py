@@ -144,7 +144,6 @@ class VectorEnv:
             ),
             view)
         if not handle:
-            _viewer.abandon(view)
             raise RobotikError(f"VectorEnv({os.fspath(path)!r}): {_native.error()}")
         self._pointer: c_void_p | None = c_void_p(handle)
         self._view = view

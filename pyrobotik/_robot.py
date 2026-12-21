@@ -481,7 +481,6 @@ class Robot(_Body):
         maker, _kept = _viewer.maker_of(view)
         handle = library.rk_robot_open(os.fspath(model).encode(), 1, int(floor), int(floating_base), maker)
         if not handle:
-            _viewer.abandon(view)
             raise RobotikError(f"Robot({os.fspath(model)!r}): {_native.error()}")
         self._pointer = c_void_p(handle)
         self._view = view

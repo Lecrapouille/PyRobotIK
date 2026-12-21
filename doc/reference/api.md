@@ -310,7 +310,7 @@ A scenario that reads pictures (`PickAndPlace/scenarios/pick_and_place_vision.rl
 
 `rk.Window(title="RobotIK", width=1280, height=720, *, speed=None, grid=(1, 1), trail=None, trail_points=2000)` and `rk.Offscreen(*, grid=(1, 1), trail=None, trail_points=2000)`
 
-The 3D view of RobotIK, the scene of robotik-sim without its panels. Give one as `view=` when you open a `Robot`, a `Mission` or a `VectorEnv`: the robots load their 3D models into it, so it cannot be added later. Open it first, and step the object in the thread that opened it. Close the object before its view; a `with` block closes it.
+The 3D view of RobotIK, the scene of robotik-sim without its panels. Give one as `view=` when you open a `Robot`, a `Mission` or a `VectorEnv`: RobotIK attaches it after the open, before the first step. Open it first, and step the object in the thread that opened it. Close the object or the view in any order: when the object closes, its scene leaves the view by itself.
 
 The cameras of the robots never see the path nor the marks: they help you, not the robot.
 

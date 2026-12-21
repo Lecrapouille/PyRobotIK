@@ -8,9 +8,10 @@
 """The 3D view of RobotIK: a window (`Window`) or pictures without a screen (`Offscreen`). Private module, public
 names. `Plot` (module _plot) is a view drawn by matplotlib, on the same protocol (`_Watch`).
 
-A view is given when a `Robot`, a `Mission` or a learning environment is opened (`view=`): the robots load their
-meshes into it, so it cannot be added later. RobotIK draws the scene itself (librobotik-viewer-c.so, the only part
-that links OpenGL); Python only says when.
+A view is given when a `Robot`, a `Mission` or a learning environment is opened (`view=`): RobotIK attaches it to
+the object after the open, before the first step, so that the robot cameras of a sensed scenario get their pictures.
+The scene of the object detaches by itself when the object closes. RobotIK draws the scene itself
+(librobotik-viewer-c.so, the only part that links OpenGL); Python only says when.
 """
 
 from __future__ import annotations
@@ -47,7 +48,9 @@ class _Watch:
     `view=`. Private: `Window`, `Offscreen` and `Plot` are its views.
 
     The object opens with `maker_of(view)`, then calls `adopt(view, self)`, `view._follow(now)` after its steps
-    (each step when `view._live`), and `view._detach(self)` before it closes.
+    (each step when `view._live`), and `view._detach(self)` before it closes. A view of RobotIK needs no call when
+    an open fails or the object closes: its scene detaches by itself. `Plot` reads the scenes of its owner, so it
+    forgets them in `_detach`.
     """
 
     #: True: the object calls `_follow` after each step, not after a batch of steps (a view that shows the motion).
@@ -201,11 +204,6 @@ class _View(_Watch):
         copies of a pool that the view does not show."""
         maker = _native.viewer_library().rkv_eyes(self._handle())
         return byref(maker), maker
-
-    def _abandon(self) -> None:
-        if getattr(self, "_pointer", None) is not None:
-            _native.viewer_library().rkv_detach(self._pointer)
-        self._owner = None
 
     def _picture(self, now: float, width: int, height: int) -> Any:
         """A picture of the view: a numpy array (height, width, 3) of uint8, or bytes when numpy is missing."""
@@ -402,7 +400,6 @@ def open_seeing(attempt: Any, view: _Watch | None) -> Any:
     result = attempt(pointer)
     if result or not _needs_pictures(view):
         return result, None
-    abandon(view)
     own = _own_context()
     pointer, kept = own._maker()
     result = attempt(pointer)
@@ -418,20 +415,24 @@ def open_pool_seeing(attempt: Any, view: _Watch | None) -> Any:
     shown and the maker of the others (None). Returns its result and the private `Offscreen` the pool closes after
     itself (or None).
 
-    A sensed scenario needs a scene for every copy: the pool is opened again with the eyes of the view
-    (`Window`, `Offscreen`), or of a context without a screen of its own. A `truth` pool gets no eyes, and its
-    steps use no GPU.
+    A sensed scenario needs a scene for every copy. A `Window` or an `Offscreen` gives its eyes at once: RobotIK
+    uses them only for the copies whose cameras wait for pictures, so a `truth` pool still uses no GPU. Without
+    one (no view, a `Plot`), a sensed pool is opened again with the eyes of a context without a screen of its own.
     """
     pointer, kept = maker_of(view, tiles=True)
+    if isinstance(view, _View):
+        eyes, eyes_kept = view._eyes()
+        result = attempt(pointer, eyes)
+        del kept, eyes_kept
+        return result, None
     result = attempt(pointer, None)
     if result or NEEDS_PICTURES not in _native.error():
         return result, None
-    abandon(view)
-    own = None if isinstance(view, _View) else _own_context()
-    eyes, eyes_kept = (view if own is None else own)._eyes()  # type: ignore[union-attr]
+    own = _own_context()
+    eyes, eyes_kept = own._eyes()
     result = attempt(pointer, eyes)
     del kept, eyes_kept
-    if not result and own is not None:
+    if not result:
         own.close()
         own = None
     return result, own
@@ -443,8 +444,7 @@ def count_tiles(view: _Watch | None) -> int:
 
 
 def abandon(view: _Watch | None) -> None:
-    """An rk_*_open call with the maker of `view` failed, or a run ended: the view it may have made went with the
-    object."""
+    """A run of `rk.run` ended: its scene is freed, and a `Plot` that read it forgets it."""
     if view is not None:
         view._abandon()
 

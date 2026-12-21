@@ -8,7 +8,7 @@ RobotIK draws the scene itself, with the library `librobotik-viewer-c`. `python3
 
 ## 🪟 Open a window
 
-Open the window first, then give it as `view=` to the object. The robots load their 3D models into the window when the object opens, so a view cannot be added later.
+Open the window first, then give it as `view=` to the object. RobotIK attaches the window to the object after the open and before its first step: the robot cameras of a sensed scenario then get their pictures from it. When the object closes, its scene leaves the window by itself, and the next object opened with the window starts again at the first tile.
 
 ```python
 import pyrobotik as rk

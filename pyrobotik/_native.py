@@ -107,7 +107,6 @@ _VIEWER_SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rkv_close": (None, [c_void_p]),
     "rkv_maker": (ViewMaker, [c_void_p, c_int]),
     "rkv_eyes": (ViewMaker, [c_void_p]),
-    "rkv_detach": (None, [c_void_p]),
     "rkv_draw": (c_int, [c_void_p, c_double]),
     "rkv_is_open": (c_int, [c_void_p]),
     "rkv_picture": (c_int, [c_void_p, c_double, c_int, c_int, POINTER(c_uint8)]),

@@ -84,7 +84,6 @@ class Mission:
             lambda maker: library.rk_simulation_open(os.fspath(path).encode(), _native.plugins_folder(), maker),
             view)
         if not handle:
-            _viewer.abandon(view)
             raise RobotikError(f"Mission.load({os.fspath(path)!r}): {_native.error()}")
         mission = cls(handle, os.fspath(path), view)
         mission._eyes = eyes
