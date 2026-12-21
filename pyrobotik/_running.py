@@ -40,7 +40,6 @@ def run(
     executable: str | os.PathLike | None = None,
     verbose: bool = False,
     view: _viewer._Watch | None = None,
-    cameras: bool = False,
 ) -> Result:
     """Play a scenario once and return its result.
 
@@ -75,28 +74,26 @@ def run(
         verbose: Print the trace of the run (what each skill and the story do); with robotik-run, its report too.
         view: Shows the run in 3D: an `rk.Window` (a window, drawn during the run) or an `rk.Offscreen`. Needs the
             native part; not with `backend` nor `executable`. The view only watches: the run is the same with and
-            without it.
-        cameras: True renders the pictures of the robot cameras with OpenGL, as robotik-sim does, so the perception
-            of the scenario sees them; the run can then differ from robotik-run. False (the default): the cameras
-            get no picture, as in robotik-run. Needs the native part and a GPU; not with `backend` nor `executable`.
+            without it. A scenario that reads camera pictures (`perception: { fidelity: sensed }`) has its cameras
+            drawn in the context of the view, else in a context without a screen of its own; robotik-run
+            (`executable`) refuses it.
 
     Returns:
         The result of the run.
 
     Raises:
-        ValueError: `path` is an experiment or a factory: use `Experiment`; `view` or `cameras` is given with
-            `backend` or `executable`; `view` has a grid of more than one tile.
+        ValueError: `path` is an experiment or a factory: use `Experiment`; `view` is given with `backend` or
+            `executable`; `view` has a grid of more than one tile.
         RobotikError: robotik-run is not found, the scenario or an input value does not load (the message of RobotIK
-            says why), or robotik-run crashed; `cameras` is True and this computer has no GPU.
+            says why), or robotik-run crashed; the scenario reads camera pictures and this computer has no GPU.
     """
     _refuse_experiment(path, "run() plays one scenario: use Experiment(path).run() for an experiment")
-    if (view is not None or cameras) and (backend is not None or executable is not None):
-        what = "a view shows" if view is not None else "cameras render in"
-        raise ValueError(f"{what} a run that RobotIK simulates in this process: no backend, no executable")
+    if view is not None and (backend is not None or executable is not None):
+        raise ValueError("a view shows a run that RobotIK simulates in this process: no backend, no executable")
     if backend is not None:
         report = Simulation(path, backend, seed=seed, inputs=inputs, executable=executable, verbose=verbose).run()
-    elif executable is None and (view is not None or cameras or _native.available()):
-        report = _play_here(path, seed, inputs, verbose, view, cameras)
+    elif executable is None and (view is not None or _native.available()):
+        report = _play_here(path, seed, inputs, verbose, view)
     else:
         report = _host.play(path, seed=seed, inputs=inputs, executable=executable, verbose=verbose)
     if len(report) != 1:
@@ -110,7 +107,6 @@ def _play_here(
     inputs: Mapping[str, _host.InputValue] | None,
     verbose: bool,
     view: _viewer._Watch | None,
-    cameras: bool = False,
 ) -> Report:
     """Play a scenario in this process (rk_run of librobotik-c) and read its report."""
     lines = []
@@ -120,7 +116,6 @@ def _play_here(
             raise ValueError(f"input {name!r}: a name or a value on one line")
         lines.append(line)
     library = _native.library()
-    maker, _kept, eyes = _viewer.eyes_maker(view, cameras)
     # An exception of the view (SystemExit: the user closed it) cannot cross the C++ of rk_run: keep it, stop
     # the run, and raise it when rk_run returns.
     raised: list[BaseException] = []
@@ -136,10 +131,13 @@ def _play_here(
     stepped = _native.STEPPED(follow) if view is not None else _native.STEPPED()
     if verbose:
         sys.stdout.flush()
+    eyes = None
     try:
-        text = library.rk_run(os.fspath(path).encode(), -1 if seed is None else int(seed),
-                              "\n".join(lines).encode(), None, _native.plugins_folder(), int(verbose), maker,
-                              stepped, None)
+        text, eyes = _viewer.open_seeing(
+            lambda maker: library.rk_run(os.fspath(path).encode(), -1 if seed is None else int(seed),
+                                         "\n".join(lines).encode(), None, _native.plugins_folder(), int(verbose),
+                                         maker, stepped, None),
+            view)
     finally:
         # The run and the scene of the view are closed: the view waits for the next object.
         _viewer.abandon(view)

@@ -249,12 +249,12 @@ class Sensor:
 class Camera(Sensor):
     """A camera of a robot: `read()` gives its last picture.
 
-    A camera has a picture only when the object renders the cameras: `Mission.load(..., cameras=True)`. Without it,
-    the robot is blind, as in robotik-run, and `read()` gives None.
+    A camera has a picture only when its scenario reads pictures (`perception: { fidelity: sensed }`): RobotIK then
+    draws it with OpenGL. In a `truth` scenario, no camera is drawn and `read()` gives None.
 
     Example (it needs a GPU, so it is not a doctest; tests/test_viewer.py runs the same)::
 
-        with rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml", cameras=True) as mission:
+        with rk.Mission.load("PickAndPlace/scenarios/pick_and_place_vision.scenario.yaml") as mission:
             mission.step(0.01, 20)
             print(mission.robot.sensors["wrist_camera"].read().shape)     # (240, 320, 3)
     """
@@ -264,8 +264,8 @@ class Camera(Sensor):
 
         Returns:
             A numpy array (height, width, 3) of uint8 for colours, (height, width, 1) for gray; bytes in the same
-            order when numpy is missing. None when the camera has no picture yet, or when the object does not
-            render the cameras (`cameras=False`).
+            order when numpy is missing. None when the camera has no picture yet, or when the scenario reads no
+            picture (`perception: truth`).
         """
         library = _native.library()
         info = (c_double * 4)()

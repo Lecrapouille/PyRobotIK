@@ -189,28 +189,33 @@ def test_the_pace_starts_again_after_a_reset(monkeypatch):
     assert sum(slept) == pytest.approx(2 * 0.45)
 
 
-def test_the_cameras_see_only_when_the_mission_renders_them(offscreen, plugins):
-    scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_pddl.scenario.yaml"
-    with rk.Mission.load(scenario) as blind:
+def test_the_scenario_chooses_whether_its_cameras_see(offscreen, plugins):
+    truth = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_pddl.scenario.yaml"
+    sensed = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_vision.scenario.yaml"
+    # perception: truth draws no camera, even with a view.
+    with rk.Mission.load(truth, view=offscreen) as blind:
         camera = blind.robot.sensors["wrist_camera"]
         assert isinstance(camera, rk.Camera) and camera.type == "camera"
         blind.step(0.01, 20)
-        assert camera.read() is None                    # as robotik-run: nothing renders the cameras
-    # The cameras render in the context of the view.
-    with rk.Mission.load(scenario, view=offscreen, cameras=True) as mission:
+        assert camera.read() is None
+    # perception: sensed draws the cameras in the context of the view.
+    with rk.Mission.load(sensed, view=offscreen) as mission:
         mission.step(0.01, 20)
         picture = mission.robot.sensors["wrist_camera"].read()
         assert picture.ndim == 3 and picture.shape[2] == 3 and picture.dtype == np.uint8
         assert picture.any()
-    # Without a view, they need a context of the mission: RobotIK has one at a time.
+    # Without the view, a sensed scenario needs a context of the mission: RobotIK has one at a time.
     with pytest.raises(rk.RobotikError, match="one OpenGL context"):
-        rk.Mission.load(scenario, cameras=True)
+        rk.Mission.load(sensed)
+    # A truth scenario needs no context: it opens while the view holds it.
+    with rk.Mission.load(truth):
+        pass
 
 
-def test_a_mission_without_a_view_renders_its_cameras_in_its_own_context(plugins):
-    scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_pddl.scenario.yaml"
+def test_a_sensed_mission_without_a_view_draws_in_its_own_context(plugins):
+    scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_vision.scenario.yaml"
     try:
-        mission = rk.Mission.load(scenario, cameras=True)
+        mission = rk.Mission.load(scenario)
     except rk.RobotikError as error:
         pytest.skip(f"no OpenGL context without a window: {error}")
     with mission:
@@ -221,15 +226,17 @@ def test_a_mission_without_a_view_renders_its_cameras_in_its_own_context(plugins
         pass
 
 
-def test_cameras_are_refused_where_they_cannot_render(plugins):
-    with pytest.raises(ValueError, match="cameras"):
-        rk.run(plugins / "HelloWorld/scenarios/reach.scenario.yaml", cameras=True, executable="robotik-run")
+def test_robotik_run_refuses_a_scenario_that_reads_pictures(robotik_bin, plugins):
+    # robotik-run has no OpenGL: the run would be blind, so it does not load.
+    scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_vision.scenario.yaml"
+    with pytest.raises(rk.RobotikError, match="needs rendered pictures"):
+        rk.run(scenario, executable=robotik_bin / "robotik-run")
 
 
-def test_every_copy_of_a_vector_env_sees_with_cameras(offscreen, plugins):
-    scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place.rl.yaml"
+def test_every_copy_of_a_vector_env_sees_when_the_scenario_reads_pictures(offscreen, plugins):
+    sensed = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_vision.rl.yaml"
     # Copy 0 is shown; the others only see. The C++ threads step them, the pictures are drawn after the step.
-    with rk.rl.VectorEnv(scenario, count=3, threads=3, view=offscreen, cameras=True) as env:
+    with rk.rl.VectorEnv(sensed, count=3, threads=3, view=offscreen) as env:
         env.reset()
         assert env.camera("wrist_camera") is None
         actions = np.zeros((3, env.action_size), dtype=np.float32)
@@ -240,7 +247,8 @@ def test_every_copy_of_a_vector_env_sees_with_cameras(offscreen, plugins):
         assert all(picture.any() for picture in pictures)
         with pytest.raises(rk.RobotikError, match="no sensor"):
             env.camera("nope")
-    with rk.rl.VectorEnv(scenario, count=2) as blind:
+    truth = plugins / "PickAndPlace" / "scenarios" / "pick_and_place.rl.yaml"
+    with rk.rl.VectorEnv(truth, count=2, view=offscreen) as blind:
         blind.reset()
         blind.step(np.zeros((2, blind.action_size), dtype=np.float32))
         blind.step(np.zeros((2, blind.action_size), dtype=np.float32))
@@ -249,7 +257,7 @@ def test_every_copy_of_a_vector_env_sees_with_cameras(offscreen, plugins):
 
 def test_pick_and_place_passes_with_its_camera(offscreen, plugins):
     # The perception reads real pictures: the cup that hides the cube near the grasp must not move the belief.
-    scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_pddl.scenario.yaml"
-    with rk.Mission.load(scenario, view=offscreen, cameras=True) as mission:
+    scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_vision.scenario.yaml"
+    with rk.Mission.load(scenario, view=offscreen) as mission:
         result = mission.run()
     assert result.passed, result.failures

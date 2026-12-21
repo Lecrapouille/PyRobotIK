@@ -98,19 +98,20 @@ class VectorEnv:
             (pictures, `picture`). A view of one tile shows copy 0; a `grid=(4, 4)` shows the first 16 copies side
             by side. The view only watches: the copies shown learn as the others, and their steps on the C++
             threads use no GPU. None: no view.
-        cameras: True: every copy renders the pictures of its robot cameras with OpenGL, as robotik-sim does, so
-            the perception of the scenario sees them, and `camera(name)` gives them. The C++ threads step the
-            copies; the pictures are drawn after each `step` on this thread, so a camera shows the world one
-            action before. With a `Window` or an `Offscreen` as `view`, the cameras render in its context; else
-            the environments open their own context without a screen. False (the default): the robots are blind,
-            as in robotik-run, and the steps use no GPU.
+
+    The scenario chooses whether the robot cameras see, never the view. A scenario that reads pictures
+    (`perception: { fidelity: sensed }`, as `PickAndPlace/scenarios/pick_and_place_vision.rl.yaml`) has the cameras
+    of every copy drawn with OpenGL, in the context of the view or of a context without a screen of its own, and
+    `camera(name)` gives them. The C++ threads step the copies; the pictures are drawn after each `step` on this
+    thread, so a picture shows the world one action before, and says so. A `truth` scenario
+    (`pick_and_place.rl.yaml`) draws no camera, and its steps use no GPU.
 
     Raises:
         RobotikError: The scenario does not load, a condition does not compile, numpy or the native part is
             missing; the controller of the scenario runs skills that reserve the joints the actions command (give
             a scenario for learning, without such a controller, as `PickAndPlace/scenarios/pick_and_place.rl.yaml`);
-            `cameras` is True and this computer has no GPU, or another `Window` or `Offscreen` is open
-            and not given as `view`.
+            the scenario reads camera pictures and this computer has no GPU, or another `Window` or `Offscreen`
+            is open and not given as `view`.
     """
 
     def __init__(
@@ -129,23 +130,21 @@ class VectorEnv:
         physics_step: float = 0.01,
         max_steps: int = 200,
         view: _viewer._Watch | None = None,
-        cameras: bool = False,
     ):
         np = _numpy()
         library = _native.library()
-        maker, _kept, eyes, _eyes_kept, own = _viewer.pool_makers(view, cameras)
         rewards = {} if reward is None else ({reward: 1.0} if isinstance(reward, str) else dict(reward))
         weights = (c_double * max(1, len(rewards)))(*rewards.values())
-        handle = library.rk_pool_open(
-            os.fspath(path).encode(), _native.plugins_folder(), (robot or "").encode(), int(count), int(threads),
-            int(seed), "\n".join(observe).encode(), "\n".join(rewards).encode(), weights, float(success),
-            float(failure), float(control_period), float(physics_step), int(max_steps), maker,
-            min(_viewer.count_tiles(view), int(count)) if count > 0 else 0, eyes,
-        )
+        handle, own = _viewer.open_pool_seeing(
+            lambda maker, eyes: library.rk_pool_open(
+                os.fspath(path).encode(), _native.plugins_folder(), (robot or "").encode(), int(count),
+                int(threads), int(seed), "\n".join(observe).encode(), "\n".join(rewards).encode(), weights,
+                float(success), float(failure), float(control_period), float(physics_step), int(max_steps), maker,
+                min(_viewer.count_tiles(view), int(count)) if count > 0 else 0, eyes,
+            ),
+            view)
         if not handle:
             _viewer.abandon(view)
-            if own is not None:
-                own.close()
             raise RobotikError(f"VectorEnv({os.fspath(path)!r}): {_native.error()}")
         self._pointer: c_void_p | None = c_void_p(handle)
         self._view = view
@@ -258,7 +257,7 @@ class VectorEnv:
         Returns:
             A numpy array (num_envs, height, width, 3) of uint8 (channels 1 for a gray camera), rows from the top;
             black for a copy whose camera has no picture yet. None while no copy has one: after `reset` and
-            the first `step`, or always without `cameras=True`.
+            the first `step`, or always for a scenario that reads no picture (`perception: truth`).
 
         Raises:
             RobotikError: The robot has no sensor of this name, or it is not a camera.

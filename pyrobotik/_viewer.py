@@ -37,6 +37,10 @@ _OPEN: weakref.WeakSet[_View] = weakref.WeakSet()
 #: The most points a path keeps by default (`trail_points`): about 20 s of a moving tool at 0.01 s a step.
 TRAIL_POINTS = 2000
 
+#: What RobotIK says when a scenario reads camera pictures (perception: sensed) and nothing can draw them: the
+#: object is then opened again with an OpenGL context of its own (`open_seeing`).
+NEEDS_PICTURES = "needs rendered pictures"
+
 
 class _Watch:
     """What every view gives the objects it shows (`Robot`, `Mission`, `rl.VectorEnv`, `run`): the protocol of
@@ -64,7 +68,7 @@ class _Watch:
         self._last_now = 0.0
         self._interrupted = False
 
-    def _maker(self, cameras: bool = False) -> Any:
+    def _maker(self) -> Any:
         """The maker for an `rk_*_open` call and the struct to keep while the call runs; (None, None): RobotIK opens
         the object without a view of its own."""
         return None, None
@@ -184,14 +188,16 @@ class _View(_Watch):
             raise RobotikError("the view is closed")
         return self._pointer
 
-    def _maker(self, cameras: bool = False) -> Any:
-        """The maker for an `rk_*_open` call: a pointer to give, and the struct to keep while the call runs. With
-        `cameras`, the scene it makes also renders the pictures of the robot cameras, in the context of this view."""
-        maker = _native.viewer_library().rkv_maker(self._handle(), int(cameras))
+    def _maker(self) -> Any:
+        """The maker for an `rk_*_open` call: a pointer to give, and the struct to keep while the call runs. The
+        scene it makes also draws the robot cameras when the scenario reads pictures (perception: sensed), in the
+        context of this view."""
+        # The second argument is ignored by RobotIK: the scenario chooses whether its cameras see.
+        maker = _native.viewer_library().rkv_maker(self._handle(), 1)
         return byref(maker), maker
 
     def _eyes(self) -> Any:
-        """The maker of scenes that render the robot cameras in the context of this view but are not tiles: the
+        """The maker of scenes that draw the robot cameras in the context of this view but are not tiles: the
         copies of a pool that the view does not show."""
         maker = _native.viewer_library().rkv_eyes(self._handle())
         return byref(maker), maker
@@ -363,47 +369,72 @@ def maker_of(view: _Watch | None, *, tiles: bool = False) -> Any:
 
 
 def _own_context() -> Offscreen:
-    """A context without a screen for the cameras of an object opened without a view of OpenGL."""
+    """A context without a screen for the cameras of a scenario that reads pictures, opened without a view of
+    OpenGL."""
+    advice = "or write perception.fidelity: truth in the scenario when its cameras are not under test"
     if len(_OPEN) > 0:
-        raise RobotikError(f"cameras=True: RobotIK has one OpenGL context at a time, and {next(iter(_OPEN))!r} holds "
-                           "it: give it as view=, or close it first")
+        raise RobotikError(f"the scenario reads camera pictures (perception: sensed), and RobotIK has one OpenGL "
+                           f"context at a time, held by {next(iter(_OPEN))!r}: give it as view=, close it first, "
+                           f"{advice}")
     try:
         return Offscreen()
     except RobotikError as error:
-        raise RobotikError(f"cameras=True renders the robot cameras with OpenGL: {error}") from error
+        raise RobotikError(f"the scenario reads camera pictures (perception: sensed), drawn with OpenGL: {error}; "
+                           f"{advice}") from error
 
 
-def pool_makers(view: _Watch | None, cameras: bool) -> Any:
-    """The makers of an `rl.VectorEnv`: the pointer and the struct of the tiles, the pointer and the struct of the
-    eyes (None without `cameras`), and the private `Offscreen` the pool closes after itself (or None)."""
-    pointer, kept = maker_of(view, tiles=True)
-    if not cameras:
-        return pointer, kept, None, None, None
-    if isinstance(view, _View):
-        pointer, kept = view._maker(cameras=True)
-        eyes, eyes_kept = view._eyes()
-        return pointer, kept, eyes, eyes_kept, None
-    own = _own_context()
-    eyes, eyes_kept = own._eyes()
-    return pointer, kept, eyes, eyes_kept, own
+def _needs_pictures(view: _Watch | None) -> bool:
+    """True when the last open failed because a sensed scenario had nothing to draw its cameras with, and an
+    OpenGL context of the object can fix it (the view is not one)."""
+    return not isinstance(view, _View) and NEEDS_PICTURES in _native.error()
 
 
-def eyes_maker(view: _Watch | None, cameras: bool) -> Any:
-    """The maker for an object opened with `cameras` (`Mission.load`, `run`): the pointer, the struct to keep, and
-    the private `Offscreen` the object closes after itself (None when there is none).
+def open_seeing(attempt: Any, view: _Watch | None) -> Any:
+    """Open an object (`Mission.load`, `run`) with the maker of `view`: `attempt(maker)` makes the `rk_*_open`
+    call. Returns its result and the private `Offscreen` the object closes after itself (None when there is none).
 
-    Without `cameras`, the maker of `view`. With them, the maker of `view` that also renders the cameras when the
-    view has an OpenGL context (`Window`, `Offscreen`); else an `Offscreen` of the object renders them.
+    The scenario chooses whether its cameras see (perception: sensed), never the view. A `Window` or an `Offscreen`
+    draws them in its context. Without one (no view, a `Plot`), RobotIK refuses a sensed scenario: it is opened
+    again with a context without a screen of its own, as `robotik-sim --headless` does. A `truth` scenario never
+    opens a context.
     """
     pointer, kept = maker_of(view)
-    if not cameras:
-        return pointer, kept, None
-    if isinstance(view, _View):
-        pointer, kept = view._maker(cameras=True)
-        return pointer, kept, None
-    eyes = _own_context()
-    pointer, kept = eyes._maker(cameras=True)
-    return pointer, kept, eyes
+    result = attempt(pointer)
+    if result or not _needs_pictures(view):
+        return result, None
+    abandon(view)
+    own = _own_context()
+    pointer, kept = own._maker()
+    result = attempt(pointer)
+    del kept
+    if not result:
+        own.close()
+        return result, None
+    return result, own
+
+
+def open_pool_seeing(attempt: Any, view: _Watch | None) -> Any:
+    """Open an `rl.VectorEnv`: `attempt(tiles, eyes)` makes the `rk_pool_open` call with the maker of the copies
+    shown and the maker of the others (None). Returns its result and the private `Offscreen` the pool closes after
+    itself (or None).
+
+    A sensed scenario needs a scene for every copy: the pool is opened again with the eyes of the view
+    (`Window`, `Offscreen`), or of a context without a screen of its own. A `truth` pool gets no eyes, and its
+    steps use no GPU.
+    """
+    pointer, kept = maker_of(view, tiles=True)
+    result = attempt(pointer, None)
+    if result or NEEDS_PICTURES not in _native.error():
+        return result, None
+    abandon(view)
+    own = None if isinstance(view, _View) else _own_context()
+    eyes, eyes_kept = (view if own is None else own)._eyes()  # type: ignore[union-attr]
+    result = attempt(pointer, eyes)
+    del kept, eyes_kept
+    if not result and own is not None:
+        own.close()
+        own = None
+    return result, own
 
 
 def count_tiles(view: _Watch | None) -> int:
