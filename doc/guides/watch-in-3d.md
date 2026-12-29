@@ -14,7 +14,7 @@ Open the window first, then give it as `view=` to the object. RobotIK attaches t
 import pyrobotik as rk
 
 with rk.Window("pick and place", speed=1.0) as window:
-    with rk.Mission.load("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=window) as mission:
+    with rk.Mission("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=window) as mission:
         print(mission.run().passed)
 ```
 
@@ -62,7 +62,7 @@ The 128 copies still learn in the C++ threads; the window draws the first 16 bet
 
 ![Sixteen copies of the HelloWorld arm in a grid of 4 x 4 tiles; from one tile to the next, the arm turns further.](images/mosaic.png)
 
-`examples/05_rl_random_search.py --gui` shows the 16 first candidates of each generation this way. A grid is for the copies of a `VectorEnv`: `Robot`, `Mission.load`, `rk.run` and `rl.Environment` refuse a view of more than one tile (`ValueError`).
+`examples/05_rl_random_search.py --gui` shows the 16 first candidates of each generation this way. A grid is for the copies of a `VectorEnv`: `Robot`, `Mission`, `rk.run` and `rl.Environment` refuse a view of more than one tile (`ValueError`).
 
 ## 📸 Take pictures without a screen
 

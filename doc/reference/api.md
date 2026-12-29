@@ -66,7 +66,6 @@ classDiagram
         +picture(width, height)
     }
     class Mission {
-        +load(path, seed, view)$
         +run() Result
         +achieve(goals) bool
         +picture(width, height)
@@ -245,14 +244,14 @@ One robot alone, simulated by MuJoCo in your process: no scenario, no other obje
 A camera has a picture only when its scenario reads pictures: `perception: { fidelity: sensed }`, the default of RobotIK. A `truth` or `noisy_truth` scenario draws no camera, with or without a view, and needs no GPU ([Simulated and real sensors](https://github.com/Lecrapouille/Robotik/blob/master/doc/concepts/12-simulated-and-real-sensors.md)). RobotIK draws a camera with OpenGL after the step in which it asked for a picture, and the camera takes it at its next sample; the time and the pose of the picture are those of the world drawn. With a `Window` or an `Offscreen` as `view`, the cameras are drawn in its context. Without one (no view, or a `Plot`), the mission opens its own context without a screen and closes it with itself, as `robotik-sim --headless` does. RobotIK has one OpenGL context at a time: if another `Window` or `Offscreen` is open, give it as `view`. Step the mission in the thread that opened it.
 
 ```python
-with rk.Mission.load("PickAndPlace/scenarios/pick_and_place_vision.scenario.yaml") as mission:
+with rk.Mission("PickAndPlace/scenarios/pick_and_place_vision.scenario.yaml") as mission:
     mission.step(0.01, 20)
     picture = mission.robot.sensors["wrist_camera"].read()     # (240, 320, 3)
 ```
 
 ## 🎯 Mission
 
-`rk.Mission.load(path, *, seed=None, view=None)`
+`rk.Mission(path, *, seed=None, view=None)`
 
 A scenario played in your process, one step at a time: its world, its robot, its controller (behavior tree or planner), its assertions. A `with` block closes it. `view` shows it in 3D, framed as its package asks ([Window and Offscreen](#-window-and-offscreen)). A scenario that reads pictures has its robot cameras drawn ([Sensors and Camera](#-sensors-and-camera)).
 

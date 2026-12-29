@@ -254,7 +254,7 @@ class Camera(Sensor):
 
     Example (it needs a GPU, so it is not a doctest; tests/test_viewer.py runs the same)::
 
-        with rk.Mission.load("PickAndPlace/scenarios/pick_and_place_vision.scenario.yaml") as mission:
+        with rk.Mission("PickAndPlace/scenarios/pick_and_place_vision.scenario.yaml") as mission:
             mission.step(0.01, 20)
             print(mission.robot.sensors["wrist_camera"].read().shape)     # (240, 320, 3)
     """

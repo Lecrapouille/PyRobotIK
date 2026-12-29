@@ -29,14 +29,14 @@ STEP = 0.01
 class Mission:
     """A scenario played in this process: its robots, its skills, its planner, its assertions.
 
-    `rk.run` plays a scenario to its end in another process and gives the verdict. A `Mission` gives you the run
+    `rk.run` plays a scenario to its end and gives the verdict. A `Mission` gives you the run
     while it happens: advance it, read the joints of the robot, give a new goal to the planner, evaluate a
     condition, then read the verdict. The library of the package of the scenario (its skills, its logic) is loaded
     in this process.
 
     Example:
         >>> import pyrobotik as rk
-        >>> mission = rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
+        >>> mission = rk.Mission("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
         >>> mission.achieve("(in red_cube box)")
         True
         >>> mission.holds("(inside red_cube box)"), round(mission.time, 2)
@@ -44,53 +44,45 @@ class Mission:
         >>> mission.run().passed
         True
 
-    Use `Mission.load(path)` to open one.
+    It opens the scenario and starts it, its clock at 0.
+
+    Args:
+        path: A scenario file of a package (a folder with a `plugin.yaml` that lists it), found as for `rk.run`.
+        seed: The seed of the random draws; None takes the seed of the scenario file.
+        view: Shows the scenario in 3D, framed as its package asks: an `rk.Window` (a window, drawn by
+            itself after the steps, in `run` and `achieve` too) or an `rk.Offscreen` (pictures without a
+            screen, `picture`). None: no view. The view only watches: the run is the same with and without it.
+
+    The scenario chooses whether the robot cameras see, never the view. A scenario that reads pictures
+    (`perception: { fidelity: sensed }`, the default) has its cameras drawn with OpenGL: in the context of the
+    `Window` or `Offscreen` given as `view`, else in a context without a screen that the mission opens for
+    itself, as `robotik-sim --headless` does. `robot.sensors[name].read()` then gives the pictures. A `truth`
+    scenario draws no camera and needs no GPU. Step the mission in the thread that opened it.
+
+    Raises:
+        ValueError: `view` has a grid of more than one tile (a grid is for an `rl.VectorEnv`).
+        RobotikError: The scenario or its package does not load; the native part is not built; the scenario
+            reads camera pictures and this computer has no GPU, another `Window` or `Offscreen` is open and not
+            given as `view`, or the view part of RobotIK is not built.
     """
 
-    def __init__(self, handle: int, path: str, view: _viewer._Watch | None = None):
-        self._pointer: c_void_p | None = c_void_p(handle)
-        #: The scenario file.
-        self.path = path
-        self._robot: RobotView | None = None
-        self._view = view
-        self._eyes: _viewer.Offscreen | None = None
-
-    @classmethod
-    def load(cls, path: str | os.PathLike, *, seed: int | None = None,
-             view: _viewer._Watch | None = None) -> Mission:
-        """Open a scenario of a RobotIK package and start it (its clock at 0).
-
-        Args:
-            path: A scenario file of a package (a folder with a `plugin.yaml` that lists it), found as for `rk.run`.
-            seed: The seed of the random draws; None takes the seed of the scenario file.
-            view: Shows the scenario in 3D, framed as its package asks: an `rk.Window` (a window, drawn by
-                itself after the steps, in `run` and `achieve` too) or an `rk.Offscreen` (pictures without a
-                screen, `picture`). None: no view. The view only watches: the run is the same with and without it.
-
-        The scenario chooses whether the robot cameras see, never the view. A scenario that reads pictures
-        (`perception: { fidelity: sensed }`, the default) has its cameras drawn with OpenGL: in the context of the
-        `Window` or `Offscreen` given as `view`, else in a context without a screen that the mission opens for
-        itself, as `robotik-sim --headless` does. `robot.sensors[name].read()` then gives the pictures. A `truth`
-        scenario draws no camera and needs no GPU. Step the mission in the thread that opened it.
-
-        Raises:
-            ValueError: `view` has a grid of more than one tile (a grid is for an `rl.VectorEnv`).
-            RobotikError: The scenario or its package does not load; the native part is not built; the scenario
-                reads camera pictures and this computer has no GPU, another `Window` or `Offscreen` is open and not
-                given as `view`, or the view part of RobotIK is not built.
-        """
+    def __init__(self, path: str | os.PathLike, *, seed: int | None = None, view: _viewer._Watch | None = None):
         library = _native.library()
+        #: The scenario file.
+        self.path = os.fspath(path)
         handle, eyes = _viewer.open_seeing(
-            lambda maker: library.rk_simulation_open(_host.scenario_file(path).encode(), _native.plugins_folder(), maker),
+            lambda maker: library.rk_simulation_open(_host.scenario_file(path).encode(), _native.plugins_folder(),
+                                                     maker),
             view)
         if not handle:
-            raise RobotikError(f"Mission.load({os.fspath(path)!r}): {_native.error()}")
-        mission = cls(handle, os.fspath(path), view)
-        mission._eyes = eyes
-        _viewer.adopt(view, mission)
-        _viewer.adopt(eyes, mission)
-        mission.reset(seed)
-        return mission
+            raise RobotikError(f"Mission({self.path!r}): {_native.error()}")
+        self._pointer: c_void_p | None = c_void_p(handle)
+        self._robot: RobotView | None = None
+        self._view = view
+        self._eyes: _viewer.Offscreen | None = eyes
+        _viewer.adopt(view, self)
+        _viewer.adopt(eyes, self)
+        self.reset(seed)
 
     def _handle(self) -> c_void_p:
         if self._pointer is None:

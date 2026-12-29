@@ -20,7 +20,7 @@ and needs only ROBOTIK_BIN.
 
     q = robot.ik("tool0", position=(0.4, 0, 0.5))                  # kinematics
 
-    mission = rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
+    mission = rk.Mission("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
     mission.achieve("(in red_cube box)")                            # autonomy
 
     assert rk.run("HelloWorld/scenarios/reach.scenario.yaml").passed               # validation
@@ -28,7 +28,7 @@ and needs only ROBOTIK_BIN.
     env = rk.rl.VectorEnv("HelloWorld/scenarios/hello.scenario.yaml", count=128)   # reinforcement learning
 
     with rk.Window("pick") as window:                                # see it in 3D (rk.Plot: matplotlib)
-        rk.Mission.load("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=window).run()
+        rk.Mission("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=window).run()
 
 Documentation: doc/README.md of the repository.
 """

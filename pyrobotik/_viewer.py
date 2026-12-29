@@ -242,7 +242,7 @@ class Window(_View):
         import pyrobotik as rk
 
         with rk.Window("pick and place", speed=1.0) as window:
-            with rk.Mission.load("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=window) as mission:
+            with rk.Mission("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=window) as mission:
                 print(mission.run().passed)
 
     Open the window before the object, and step the object in the thread that opened it. When the user closes
@@ -388,7 +388,7 @@ def _needs_pictures(view: _Watch | None) -> bool:
 
 
 def open_seeing(attempt: Any, view: _Watch | None) -> Any:
-    """Open an object (`Mission.load`, `run`) with the maker of `view`: `attempt(maker)` makes the `rk_*_open`
+    """Open an object (`Mission`, `run`) with the maker of `view`: `attempt(maker)` makes the `rk_*_open`
     call. Returns its result and the private `Offscreen` the object closes after itself (None when there is none).
 
     The scenario chooses whether its cameras see (perception: sensed), never the view. A `Window` or an `Offscreen`

@@ -28,7 +28,7 @@ def main(view: rk.Window | rk.Plot | None) -> None:
     """Give the goal and check it; `view` shows the scenario, or None."""
     # 1. Load the scenario. Nothing has moved yet: the clock of the scenario is at 0 s. `with` closes the mission
     #    at the end of the block, like a C++ destructor at the end of a scope.
-    with rk.Mission.load(SCENARIO, view=view) as mission:
+    with rk.Mission(SCENARIO, view=view) as mission:
         print("clock:", mission.time, "s, status:", mission.status)
 
         # 2. Ask a question about the world. "inside" is a query of RobotIK: is the cube in the volume of the box?

@@ -31,7 +31,7 @@ The goal `(in red_cube box)` is a **literal**: a fact that must become true. The
 
 ```python
 >>> import pyrobotik as rk
->>> mission = rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
+>>> mission = rk.Mission("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
 >>> mission
 Mission('pick_and_place_pddl', time=0, status='IDLE')
 ```

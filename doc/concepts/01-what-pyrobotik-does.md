@@ -66,7 +66,7 @@ These parts are planned, not available:
 
 - the sensors (camera, lidar) and actuators (gripper, vacuum) of a `Robot` in Python;
 - a cell of several robots and objects built in Python;
-- skills written in Python, and the inputs of a scenario given to `Mission.load`;
+- skills written in Python, and the inputs of a scenario given to `Mission`;
 - several goals in a row in one run of a `Mission` (today: one `achieve`, then `reset`);
 - `achieve` with a behavior tree: it needs a scenario whose controller is a PDDL planner;
 - an adapter for the vector environments of Stable-Baselines3;

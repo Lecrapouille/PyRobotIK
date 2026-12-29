@@ -11,9 +11,9 @@ Usage: python3 examples/03_play_scenarios.py [--gui | --plot]
 --gui shows the first run in a window of RobotIK, in real time; --plot shows the robot, the desk and the people
 with matplotlib (pip install matplotlib). Both need the native part.
 
-rk.run() or rk.Mission.load()? Both play a scenario of RobotIK:
+rk.run() or rk.Mission()? Both play a scenario of RobotIK:
 
-- rk.Mission.load(path) (02_plan_mission.py) gives you the scenario stopped at 0 s. Python owns the clock: it
+- rk.Mission(path) (02_plan_mission.py) gives you the scenario stopped at 0 s. Python owns the clock: it
   steps, asks questions (holds), gives goals (achieve), then asks for the verdict (run). Use it to drive or study
   one run.
 - rk.run(path) plays the scenario from 0 s to its end in one call, as the program robotik-run does, and returns
