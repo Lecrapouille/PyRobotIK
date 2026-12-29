@@ -177,7 +177,8 @@ class Mission:
         and runs the skills bound to them; it plans again when an action does not do what it should.
 
         Args:
-            goals: PDDL literals that must all hold: `"(in red_cube box)"`, `"(not (holding gripper))"`.
+            goals: PDDL literals that must all hold: `"(in red_cube box)"`, `"(not (holding red_cube))"`. A name that
+                starts with `?` is any object: the planner chooses what `"(in ?thing box)"` puts in the box.
             timeout: The time allowed (s of the scenario).
             dt: The step (s).
 

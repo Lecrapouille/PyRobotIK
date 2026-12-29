@@ -94,11 +94,13 @@ def test_a_mission_reaches_a_goal_with_its_planner(plugins):
         mission.reset()
         with pytest.raises(rk.RobotikError, match="not closed"):
             mission.achieve("(in red_cube")
+        assert mission.achieve("(in ?thing box)")                  # the planner chooses the object
+        assert mission.holds("(inside red_cube box)")
 
 
 def test_a_mission_plays_a_tree_and_refuses_a_goal(plugins):
     with rk.Mission(plugins / "HelloWorld/scenarios/skills.scenario.yaml", seed=2) as mission:
-        with pytest.raises(rk.RobotikError, match="no planner"):
+        with pytest.raises(rk.RobotikError, match="needs a PDDL domain"):
             mission.achieve("(in a b)")
         assert mission.step(0.01, 10) is False and mission.time == pytest.approx(0.1)
         result = mission.run()

@@ -60,11 +60,10 @@ True
 
 `achieve` gave the goal to the planner, then advanced the simulation until the planner reached it: 6.17 seconds of simulated time. The planner found the plan detect, pick, place; the skills moved the arm; the cup took the cube and dropped it in the box. `achieve` returns False if the planner gives up or if the time runs out (`timeout=60` seconds by default).
 
-The goal is any literal of the domain. To stop with the cube in the cup, ask for `(holding red_cube)`. A goal that does not fit the domain is refused before anything moves, with the message of RobotIK:
+The goal is any literal of the domain. To stop with the cube in the cup, ask for `(holding red_cube)`. A word that starts with `?` is any object: with `(in ?thing box)`, the planner chooses what goes in the box. A goal that does not fit the domain is refused before anything moves, with the message of RobotIK:
 
 ```text
-pyrobotik.RobotikError: achieve: the planner setup has 1 problem(s):
-  - planner.goal: (in blue_cube box): 'blue_cube' is neither an entity with a kind nor a constant
+pyrobotik.RobotikError: achieve: submit: (in blue_cube box): 'blue_cube' is neither an entity with a kind nor a constant
 ```
 
 ## ✅ The verdict

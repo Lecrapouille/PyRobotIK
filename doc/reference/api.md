@@ -258,7 +258,7 @@ A scenario played in your process, one step at a time: its world, its robot, its
 | `checks` | A `Check` for each assertion, so far |
 | `step(dt=0.01, count=1)` | Advance by `count` steps, or until the end. Returns True while the scenario runs |
 | `run(timeout=None, dt=0.01)` | Advance until the end (or `timeout` more seconds) and return the `Result` |
-| `achieve(*goals, timeout=60)` | Give PDDL literals to the planner as its goal (`"(in red_cube box)"`), then advance until it reaches them (True) or gives up, or the time runs out (False). Needs a scenario whose controller is a planner. One `achieve` per run: the run ends when the goal is reached |
+| `achieve(*goals, timeout=60)` | Give PDDL literals to the planner as its goal (`"(in red_cube box)"`; with `"(in ?thing box)"`, the planner chooses the object), then advance until it reaches them (True) or gives up, or the time runs out (False). Needs a scenario whose controller is a planner. One `achieve` per run: the run ends when the goal is reached |
 | `evaluate(condition)` | The value of a condition of RobotIK now (`"(distance robot.tool0 red_cube)"`, `"time"`, a metric); None when it has no value |
 | `holds(condition)` | True when a condition holds now |
 | `result()` | The `Result` so far; final once `finished` is True |
