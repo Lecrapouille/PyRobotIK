@@ -10,7 +10,7 @@
 A scenario whose physics is `backend: external` is played by RobotIK on what another simulator sends: its time, where
 its robot and its objects are, what its robot said. RobotIK runs the story (the people) and judges the assertions; the
 other simulator moves the people as the answers say. A RobotIK host listens on a TCP port and speaks JSON-RPC 2.0, one
-JSON object per line (RobotIK: doc/reference/external-simulator.md): `robotik-run --external <port>` without a window,
+JSON object per line (RobotIK: doc/reference/10-external-simulator.md): `robotik-run --external <port>` without a window,
 `robotik-sim --external <port>` to watch the run.
 
 This module is the low level: your program sends each step. Most programs prefer `pyrobotik.Simulation`, which runs

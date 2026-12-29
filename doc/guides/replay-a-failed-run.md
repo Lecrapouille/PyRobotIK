@@ -53,7 +53,7 @@ The trace tells the story: the visitor walked to the desk at 2 s, but the event 
 ## 💡 Tips
 
 - A scenario played with a backend is played again with the same backend. Your simulator must draw its own random values from `run.seed` in `Backend.reset`, or the run is not the same.
-- For an experiment file, RobotIK plays the failed runs of a saved report on its command line: `robotik-run x.experiment.yaml --only-failed greeting.report.json` ([experiment file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/experiment-file.md)). The case of a `Result` names the case of the experiment.
+- For an experiment file, RobotIK plays the failed runs of a saved report on its command line: `robotik-run x.experiment.yaml --only-failed greeting.report.json` ([experiment file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/08-experiment-file.md)). The case of a `Result` names the case of the experiment.
 - `robotik-sim scenario.yaml` shows a run in 3D, with the seed of the scenario file and the defaults of its inputs. It has no `--seed` and no `--input` yet: to watch one variant, write it in a copy of the scenario file.
 
 ## 🔗 See also

@@ -25,7 +25,7 @@ A planner chooses the actions that lead to a goal. It reads them in a **domain**
     :effect (and (holding ?o) (not (hand_empty))))
 ```
 
-The goal `(in red_cube box)` is a **literal**: a fact that must become true. The C++ of the package binds each action to the skills of the robot (move above the cube, go down, turn the vacuum on...). [The PDDL planner](https://github.com/Lecrapouille/Robotik/blob/master/doc/concepts/05-pddl-planner.md) in RobotIK explains how.
+The goal `(in red_cube box)` is a **literal**: a fact that must become true. The C++ of the package binds each action to the skills of the robot (move above the cube, go down, turn the vacuum on...). [The PDDL planner](https://github.com/Lecrapouille/Robotik/blob/master/doc/concepts/08-pddl-planner.md) in RobotIK explains how.
 
 ## ▶ Load the mission
 

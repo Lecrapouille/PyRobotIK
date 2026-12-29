@@ -35,7 +35,7 @@ scenario:
     - { condition: (< reach.error 0.02), within: 5.0 }
 ```
 
-The `world` file says what exists: here, the arm. The program that moves the arm (the controller) is C++ code of the HelloWorld package; you do not need to read it. The two assertions are the test: the controller must say that it succeeded, and within 5 seconds the distance between the tool and its target (`reach.error`, in metres) must be less than 2 cm. The [scenario file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/scenario-file.md) page of RobotIK describes every key.
+The `world` file says what exists: here, the arm. The program that moves the arm (the controller) is C++ code of the HelloWorld package; you do not need to read it. The two assertions are the test: the controller must say that it succeeded, and within 5 seconds the distance between the tool and its target (`reach.error`, in metres) must be less than 2 cm. The [scenario file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/04-scenario-file.md) page of RobotIK describes every key.
 
 ## ▶ Play it
 

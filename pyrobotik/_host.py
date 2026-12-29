@@ -8,7 +8,7 @@
 """Find the programs of RobotIK and play a file with robotik-run. Private: use `pyrobotik.run` and
 `pyrobotik.Experiment`.
 
-The contract with RobotIK is its command line (`src/host/Headless.cpp`: `--seed`, `--input name=value`, `--report`,
+The contract with RobotIK is its command line (`apps/host/Headless.cpp`: `--seed`, `--input name=value`, `--report`,
 `--trace`) and its exit codes: 0 when every run passed, 2 when a run failed, 1 when a file could not be loaded.
 """
 

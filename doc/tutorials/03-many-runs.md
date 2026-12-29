@@ -40,7 +40,7 @@ Play it with `Experiment`:
 hello_experiment: 6/6 runs passed
 ```
 
-A `Report` is a list of `Result`, one for each run: loop over it, index it, take its `len`. `report.passed` is True when every run passed, and `report.failures` lists the runs that did not. The run with the fault took 7.28 s instead of 5.6 s: the behavior tree of that case tried Wave again until the arm came back. The [experiment file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/experiment-file.md) page of RobotIK describes the other keys.
+A `Report` is a list of `Result`, one for each run: loop over it, index it, take its `len`. `report.passed` is True when every run passed, and `report.failures` lists the runs that did not. The run with the fault took 7.28 s instead of 5.6 s: the behavior tree of that case tried Wave again until the arm came back. The [experiment file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/08-experiment-file.md) page of RobotIK describes the other keys.
 
 ## 🎛 The inputs of a scenario
 

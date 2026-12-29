@@ -3,7 +3,7 @@
 PyRobotIK: the Python door to RobotIK (C++ robotics library, `../Robotik`,
 https://github.com/Lecrapouille/Robotik). Python >= 3.10, no runtime
 dependency (numpy for `rl`). Two parts: a native part (librobotik-c.so, the C API
-of RobotIK `src/capi/robotik_c.h`, loaded with ctypes) runs RobotIK in the process: `Robot` (joints, fk, ik),
+of RobotIK `bindings/c/robotik_c.h`, loaded with ctypes) runs RobotIK in the process: `Robot` (joints, fk, ik),
 `Mission` (a scenario stepped from Python, PDDL goals), `rl.VectorEnv`, `run()`
 (`rk_run`, the loop of robotik-run), the 3D view (librobotik-viewer-c). A
 process part drives the RobotIK hosts (`robotik-run`, `robotik-sim`): play
@@ -17,8 +17,8 @@ Read only what the task needs. Load a skill instead of reading the docs:
 |------|---------------------------|----------|
 | Change or add public Python API, tests | `pyrobotik-api` | doc/reference/api.md |
 | Edit docs, README, docstrings | `pyrobotik-docs` | doc/README.md |
-| Write world / scenario / experiment YAML of RobotIK | `robotik-scenario` | RobotIK doc/reference/scenario-file.md |
-| The protocol with `robotik-run --external` | `pyrobotik-api` | RobotIK doc/reference/external-simulator.md |
+| Write world / scenario / experiment YAML of RobotIK | `robotik-scenario` | RobotIK doc/reference/04-scenario-file.md |
+| The protocol with `robotik-run --external` | `pyrobotik-api` | RobotIK doc/reference/10-external-simulator.md |
 | A word you do not know | — | doc/reference/glossary.md |
 
 ## Layout

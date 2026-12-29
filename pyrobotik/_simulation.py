@@ -105,7 +105,7 @@ class Simulation:
     """Play a scenario, or the runs of an experiment, with your simulator.
 
     RobotIK plays the story and judges the assertions; your simulator owns the physics and the time. The scenario
-    file has `physics: { backend: external }` (RobotIK: doc/reference/scenario-file.md, "Another simulator").
+    file has `physics: { backend: external }` (RobotIK: doc/reference/04-scenario-file.md, "Another simulator").
     `run()` starts `robotik-run --external`, plays every run with your `Backend`, and returns the report.
 
     Use `pyrobotik.run(path, backend=...)` for one scenario; `Simulation` is the same loop for an experiment, or when

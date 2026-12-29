@@ -158,7 +158,7 @@ class Experiment:
     Two ways to give the runs:
 
     - an experiment file (`x.experiment.yaml`) of RobotIK lists its cases and its seeds (RobotIK:
-      doc/reference/experiment-file.md);
+      doc/reference/08-experiment-file.md);
     - a scenario file and, in Python, the values to try: every combination of `inputs`, with every seed of
       `seeds`.
 

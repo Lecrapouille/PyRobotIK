@@ -86,4 +86,4 @@ with Session.launch("my_package/experiments/greeter.experiment.yaml") as session
 
 - [API](../reference/api.md#-pyrobotikexternal): every argument of `Session`, and the fields of `Answer`, `Actor`, `Run`.
 - [Another simulator](../concepts/02-another-simulator.md): who does what, who owns the time.
-- The protocol: [Another simulator](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/external-simulator.md) in RobotIK, for a client in another language.
+- The protocol: [Another simulator](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/10-external-simulator.md) in RobotIK, for a client in another language.

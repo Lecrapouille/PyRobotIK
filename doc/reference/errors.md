@@ -27,7 +27,7 @@ When RobotIK refuses a file, `robotik-run` exits with code 1, and the `RobotikEr
 | `ValueError: ...desk_external.experiment.yaml: an experiment file lists its runs: give seeds and inputs to a scenario, or change the experiment file` | `Experiment` was given `seeds` or `inputs` with an experiment file | Give them with a scenario file, or write them in the experiment file |
 | `ValueError: x.factory.yaml: a factory has no report yet: play it with robotik-run` | A factory file | Play it on the command line: `robotik-run x.factory.yaml` |
 
-The RobotIK messages of a scenario that does not load (an unknown key, a condition with a typo) say "did you mean": the [scenario file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/scenario-file.md) page of RobotIK describes the keys.
+The RobotIK messages of a scenario that does not load (an unknown key, a condition with a typo) say "did you mean": the [scenario file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/04-scenario-file.md) page of RobotIK describes the keys.
 
 ## 🤖 Robot, Mission and rl
 
@@ -48,7 +48,7 @@ These names run RobotIK in your process, through the native part of PyRobotIK.
 | `RobotikError: achieve: the planner setup has 1 problem(s): - planner.goal: (holding gripper red_cube): expects 1 argument(s)` | A goal that does not fit the predicates of the domain | Read the predicates in the `.domain.pddl` file: `(holding red_cube)` |
 | `RobotikError: achieve: the planner setup has 1 problem(s): - planner.goal: (in blue_cube box): 'blue_cube' is neither an entity with a kind nor a constant` | A goal about an object that the world does not have | Take an object of the world file |
 | `RobotikError: achieve: the run ended at 3.67 s (controller succeeded): call reset() to start again` | A second `achieve` after the run ended (it ends when the goal is reached) | `mission.reset()`, then `achieve` |
-| `RobotikError: evaluate('(distanse robot.tool0 red_cube)'): condition '(distanse robot.tool0 red_cube)': column 2: unknown operator or query 'distanse' (did you mean 'distance'?)` | A condition that does not compile (same for `holds`, and for the `observe` and `reward` of `rl`) | Fix the condition; the [conditions](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/scenario-file.md#-conditions) are those of the assertions |
+| `RobotikError: evaluate('(distanse robot.tool0 red_cube)'): condition '(distanse robot.tool0 red_cube)': column 2: unknown operator or query 'distanse' (did you mean 'distance'?)` | A condition that does not compile (same for `holds`, and for the `observe` and `reward` of `rl`) | Fix the condition; the [conditions](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/04-scenario-file.md#-conditions) are those of the assertions |
 
 `ik` that returns None is not an error: no joint values put the frame at the target (out of reach). An error in the C++ of RobotIK that is not caught stops Python: test a new scenario with `rk.run` first, which runs it in another process.
 

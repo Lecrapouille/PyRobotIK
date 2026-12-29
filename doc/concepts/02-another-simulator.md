@@ -20,7 +20,7 @@ The scenario file of RobotIK already holds the people (the **story**) and the ve
 | The assertions and the verdict | RobotIK |
 | A value only your simulator knows, as `(skill_succeeded CheckIn)` | your simulator, which sends it in `values` |
 
-The scenario declares the values your simulator sends: `physics.metrics` for numbers it measures, `physics.queries` for questions RobotIK asks it, such as `skill_succeeded`. A value is 0 until your simulator sends it. RobotIK refuses a value the scenario does not declare: a typo is an error, not a silent 0. The [scenario file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/scenario-file.md) page of RobotIK, section "Another simulator", lists the keys.
+The scenario declares the values your simulator sends: `physics.metrics` for numbers it measures, `physics.queries` for questions RobotIK asks it, such as `skill_succeeded`. A value is 0 until your simulator sends it. RobotIK refuses a value the scenario does not declare: a typo is an error, not a silent 0. The [scenario file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/04-scenario-file.md) page of RobotIK, section "Another simulator", lists the keys.
 
 ## ⏱ Who owns the time
 
@@ -58,4 +58,4 @@ Nothing is simulated in RobotIK. A range sensor of the world file sees nothing, 
 
 - [Connect your simulator](../tutorials/06-your-simulator.md): a backend from start to end.
 - [Own the loop of your simulator](../guides/own-the-loop.md): the session, step by step.
-- [Another simulator](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/external-simulator.md) in RobotIK: the protocol.
+- [Another simulator](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/10-external-simulator.md) in RobotIK: the protocol.
