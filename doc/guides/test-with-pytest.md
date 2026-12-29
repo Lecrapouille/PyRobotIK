@@ -7,26 +7,22 @@ Goal: your scenarios run with your other tests, and a change of your robot progr
 ## 🪜 Steps
 
 1. Install pytest: `pip install -e ".[test]"` in the PyRobotIK folder, or `pip install pytest`.
-2. Write a test file, for example `tests/test_scenarios.py` in your project. Replace `~/Robotik` with the folder of RobotIK:
+2. Write a test file, for example `tests/test_scenarios.py` in your project. The scenarios of this example come with RobotIK; give the path of yours:
 
 ```python
-from pathlib import Path
-
 import pytest
 
 import pyrobotik as rk
 
-PACKAGE = Path("~/Robotik/build/linux-gcc-debug/lib/robotik/plugins/HelloWorld").expanduser()
-
 
 @pytest.mark.parametrize("lesson", ["hello", "wave", "reach", "skills"])
 def test_lesson(lesson):
-    assert rk.run(PACKAGE / f"scenarios/{lesson}.scenario.yaml").passed
+    assert rk.run(f"HelloWorld/scenarios/{lesson}.scenario.yaml").passed
 
 
 @pytest.mark.parametrize("seed", range(5))
 def test_reach_with_any_seed(seed):
-    result = rk.run(PACKAGE / "scenarios/reach.scenario.yaml", seed=seed)
+    result = rk.run("HelloWorld/scenarios/reach.scenario.yaml", seed=seed)
     assert result.passed, result.failures
 ```
 

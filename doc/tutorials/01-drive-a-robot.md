@@ -33,10 +33,9 @@ Last, tell PyRobotIK where the programs of RobotIK are, for the tutorials that p
 export ROBOTIK_BIN=~/Robotik/build/linux-gcc-debug/bin
 ```
 
-Then start Python in the folder of the packages of RobotIK, where the next tutorials find their scenarios:
+Then start Python, in any folder:
 
 ```bash
-cd $ROBOTIK_BIN/../lib/robotik/plugins
 python3
 ```
 

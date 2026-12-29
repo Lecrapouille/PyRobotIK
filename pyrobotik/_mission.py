@@ -15,7 +15,7 @@ import os
 from ctypes import c_void_p
 from typing import Any
 
-from . import _native, _viewer
+from . import _host, _native, _viewer
 from ._host import RobotikError
 from ._report import Check, Result
 from ._robot import RobotView
@@ -61,7 +61,7 @@ class Mission:
         """Open a scenario of a RobotIK package and start it (its clock at 0).
 
         Args:
-            path: A scenario file of a package (a folder with a `plugin.yaml` that lists it).
+            path: A scenario file of a package (a folder with a `plugin.yaml` that lists it), found as for `rk.run`.
             seed: The seed of the random draws; None takes the seed of the scenario file.
             view: Shows the scenario in 3D, framed as its package asks: an `rk.Window` (a window, drawn by
                 itself after the steps, in `run` and `achieve` too) or an `rk.Offscreen` (pictures without a
@@ -81,7 +81,7 @@ class Mission:
         """
         library = _native.library()
         handle, eyes = _viewer.open_seeing(
-            lambda maker: library.rk_simulation_open(os.fspath(path).encode(), _native.plugins_folder(), maker),
+            lambda maker: library.rk_simulation_open(_host.scenario_file(path).encode(), _native.plugins_folder(), maker),
             view)
         if not handle:
             raise RobotikError(f"Mission.load({os.fspath(path)!r}): {_native.error()}")

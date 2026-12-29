@@ -16,17 +16,13 @@ Its functions and their results are those of robotik_c.h in RobotIK.
 from __future__ import annotations
 
 import ctypes
-import json
 import os
 from ctypes import POINTER, c_char_p, c_double, c_int, c_longlong, c_uint8, c_ulonglong, c_void_p
 from pathlib import Path
 from typing import Any
 
-from ._host import BIN_VARIABLE, RobotikError
+from ._host import RobotikError, build_folder
 
-HERE = Path(__file__).resolve().parent
-#: Written by bindings/build.py: the build of RobotIK whose C interface PyRobotIK loads.
-BUILD_FILE = HERE / "_robotik_build.json"
 DATA_VARIABLE = "ROBOTIK_DATA"
 #: The version of robotik_c.h this module was written for (RK_API_VERSION).
 API_VERSION = 5
@@ -114,14 +110,6 @@ _VIEWER_SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rkv_mark": (c_int, [c_void_p, POINTER(c_double)]),
     "rkv_clear_marks": (None, [c_void_p]),
 }
-
-
-def build_folder() -> Path | None:
-    """The folder of the RobotIK build: the one bindings/build.py recorded, else the parent of ROBOTIK_BIN."""
-    if BUILD_FILE.exists():
-        return Path(json.loads(BUILD_FILE.read_text())["build"])
-    folder = os.environ.get(BIN_VARIABLE)
-    return Path(folder).resolve().parent if folder else None
 
 
 def library_path() -> Path | None:

@@ -8,11 +8,10 @@ You want to know whether a robot does its job. In RobotIK, the job and the test 
 
 Install PyRobotIK and set `ROBOTIK_BIN` as [the first tutorial](01-drive-a-robot.md#-install) says. This tutorial does not need the native part: `rk.run` starts `robotik-run`, the RobotIK program that plays a scenario without a window.
 
-The scenarios of this tutorial come with RobotIK: the build copies its tutorial package, HelloWorld, next to the programs. Go to that folder, so that the paths of the scenarios stay short:
+The scenarios of this tutorial come with RobotIK: the build copies its tutorial package, HelloWorld, next to the programs. PyRobotIK looks for a scenario in the current folder, then among these packages, so the short path works from any folder. To see the files:
 
 ```bash
-cd $ROBOTIK_BIN/../lib/robotik/plugins
-ls HelloWorld/scenarios
+ls $ROBOTIK_BIN/../lib/robotik/plugins/HelloWorld/scenarios
 ```
 
 ```text
@@ -21,7 +20,7 @@ hello.scenario.yaml  reach.scenario.yaml  skills.bt.yaml  skills_retry.bt.yaml  
 
 ## 📄 The scenario
 
-Open `HelloWorld/scenarios/reach.scenario.yaml`. A 6-axis arm must move its tool three centimetres forward:
+Open `reach.scenario.yaml` in this folder. A 6-axis arm must move its tool three centimetres forward:
 
 ```yaml
 scenario:
@@ -39,7 +38,7 @@ The `world` file says what exists: here, the arm. The program that moves the arm
 
 ## ▶ Play it
 
-Start Python in the plugins folder and play the scenario:
+Start Python and play the scenario:
 
 ```python
 >>> import pyrobotik as rk

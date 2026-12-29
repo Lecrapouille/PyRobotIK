@@ -64,7 +64,8 @@ def run(
 
     Args:
         path: A scenario file (`x.scenario.yaml`, or `x.rl.yaml`) of a RobotIK package: a folder with a
-            `plugin.yaml` that lists it.
+            `plugin.yaml` that lists it. From the current folder, else among the packages built with RobotIK:
+            `"HelloWorld/scenarios/reach.scenario.yaml"` works from any folder.
         seed: The seed of the random draws; None takes the seed of the scenario file. The same seed and the same
             inputs play the same run again.
         inputs: The value of some inputs of the scenario, by name (`{"host": "Durand", "arrival": 600}`); the others
@@ -134,7 +135,7 @@ def _play_here(
     eyes = None
     try:
         text, eyes = _viewer.open_seeing(
-            lambda maker: library.rk_run(os.fspath(path).encode(), -1 if seed is None else int(seed),
+            lambda maker: library.rk_run(_host.scenario_file(path).encode(), -1 if seed is None else int(seed),
                                          "\n".join(lines).encode(), None, _native.plugins_folder(), int(verbose),
                                          maker, stepped, None),
             view)
@@ -148,7 +149,7 @@ def _play_here(
     if text is None:
         message = _native.error()
         error = _host.ConstraintError if _host.CONSTRAINT_MESSAGE in message else _host.RobotikError
-        raise error(message if os.fspath(path) in message else f"{os.fspath(path)}: {message}")
+        raise error(message if _host.scenario_file(path) in message else f"{os.fspath(path)}: {message}")
     return Report.from_json(json.loads(text))
 
 
@@ -177,7 +178,7 @@ class Experiment:
                    seeds=range(10))
 
     Args:
-        path: An experiment file, or a scenario file.
+        path: An experiment file, or a scenario file, found as for `run`.
         seeds: For a scenario: the seeds to play each combination with; None plays it with the seed of the file.
         inputs: For a scenario: the values to try for each input, by name. A list (or a range, a tuple) gives the
             values to try; a single value is used in every run.

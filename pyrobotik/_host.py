@@ -14,6 +14,7 @@ The contract with RobotIK is its command line (`apps/host/Headless.cpp`: `--seed
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import signal
@@ -26,6 +27,8 @@ from ._report import Report
 
 #: The environment variable that names the folder of the RobotIK programs (`<RobotIK>/build/linux-gcc-debug/bin`).
 BIN_VARIABLE = "ROBOTIK_BIN"
+#: Written by bindings/build.py: the build of RobotIK that PyRobotIK uses.
+BUILD_FILE = Path(__file__).resolve().parent / "_robotik_build.json"
 #: Exit codes of robotik-run that ended normally: every run passed, or one failed.
 PLAYED_EXIT_CODES = (0, 2)
 #: How many lines of the error stream of a program an error message quotes.
@@ -80,14 +83,35 @@ def find(program: str | os.PathLike, executable: str | os.PathLike | None = None
     return found
 
 
+def _recorded_build() -> Path | None:
+    """The RobotIK build that bindings/build.py recorded, if any."""
+    return Path(json.loads(BUILD_FILE.read_text())["build"]) if BUILD_FILE.exists() else None
+
+
 def _built_with(program: str) -> str | None:
     """The program in the RobotIK build that bindings/build.py recorded, if any."""
-    record = Path(__file__).resolve().parent / "_robotik_build.json"
-    if not record.exists():
-        return None
-    import json
+    build = _recorded_build()
+    return None if build is None else shutil.which(program, path=str(build / "bin"))
 
-    return shutil.which(program, path=str(Path(json.loads(record.read_text())["build"]) / "bin"))
+
+def build_folder() -> Path | None:
+    """The folder of the RobotIK build: the one bindings/build.py recorded, else the parent of ROBOTIK_BIN."""
+    folder = os.environ.get(BIN_VARIABLE)
+    return _recorded_build() or (Path(folder).resolve().parent if folder else None)
+
+
+def scenario_file(path: str | os.PathLike) -> str:
+    """The file that `path` names: from the current folder, else among the packages built with RobotIK.
+
+    `"HelloWorld/scenarios/reach.scenario.yaml"` thus works from any folder. A file of the current folder wins. A
+    path found nowhere is given back as it is: RobotIK says what is wrong with it.
+    """
+    given = os.fspath(path)
+    build = build_folder()
+    if build is None or os.path.exists(given):
+        return given
+    built = build / "lib" / "robotik" / "plugins" / given
+    return str(built) if built.exists() else given
 
 
 def text(value: InputValue) -> str:
@@ -138,7 +162,7 @@ def play(
     program = find("robotik-run", executable)
     with tempfile.TemporaryDirectory(prefix="pyrobotik-") as folder:
         report = Path(folder) / "report.json"
-        command = [program, os.fspath(path), *arguments(seed, inputs), "--report", str(report)]
+        command = [program, scenario_file(path), *arguments(seed, inputs), "--report", str(report)]
         if verbose:
             command.append("--trace")
         elif jobs != 1:

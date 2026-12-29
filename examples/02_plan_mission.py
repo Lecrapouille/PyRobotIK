@@ -16,13 +16,12 @@ the steps. To play a scenario to its end in one call and only read the verdict, 
 
 import argparse
 
-import _plugins
 import pyrobotik as rk
 
 # A scenario of the PickAndPlace package of RobotIK. Its world has a 6-axis arm with a suction cup, a red cube and an
 # open box. Its controller is a planner: it knows the actions of the robot (pick, place...) written in PDDL, a
 # language of planning.
-SCENARIO = _plugins.folder() / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"
+SCENARIO = "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"
 
 
 def main(view: rk.Window | rk.Plot | None) -> None:

@@ -67,6 +67,6 @@ python3 examples/07_desk_session.py --executable $B/bin/robotik-sim             
 
 ## Helper
 
-A small module, not an example: [_plugins.py](_plugins.py) finds the folder of the plugin packages of RobotIK; the scripts join it with the path of a scenario (`_plugins.folder() / "HelloWorld/scenarios/reach.scenario.yaml"`). It also finds the test package `desk_external` and `robotik-run` for 06 and 07.
+A small module, not an example: [_desk.py](_desk.py) finds `desk_external`, a scenario of the RobotIK repository, for 06 and 07. The other scripts name their scenario (`"HelloWorld/scenarios/reach.scenario.yaml"`): PyRobotIK finds it in the RobotIK build.
 
 Tutorials that go with the examples: [Drive a robot](../doc/tutorials/01-drive-a-robot.md), [A mission that plans](../doc/tutorials/04-a-mission-that-plans.md), [Reinforcement learning](../doc/tutorials/05-reinforcement-learning.md), [Your simulator](../doc/tutorials/06-your-simulator.md), [Own the loop](../doc/guides/own-the-loop.md).

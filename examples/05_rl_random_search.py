@@ -19,12 +19,11 @@ shows the same with matplotlib (pip install matplotlib).
 import argparse
 from pathlib import Path
 
-import _plugins
 import numpy as np
 
 import pyrobotik as rk
 
-SCENARIO = _plugins.folder() / "HelloWorld/scenarios/hello.scenario.yaml"
+SCENARIO = "HelloWorld/scenarios/hello.scenario.yaml"
 STEPS = 30        # actions per episode: 1.5 s with the default control period of 0.05 s
 GENERATIONS = 5
 

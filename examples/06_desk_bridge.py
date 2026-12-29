@@ -18,7 +18,7 @@ next to this one). Give another scenario, or desk_external.experiment.yaml, as a
 
 import argparse
 
-import _plugins
+import _desk
 
 import pyrobotik as rk
 
@@ -80,4 +80,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("path", nargs="?", help="a scenario or an experiment file; default: desk_external.scenario.yaml")
     options = parser.parse_args()
-    main(options.path or str(_plugins.desk() / "scenarios" / "desk_external.scenario.yaml"))
+    main(options.path or _desk.scenario())

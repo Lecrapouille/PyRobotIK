@@ -25,11 +25,10 @@ rk.run() or rk.Mission.load()? Both play a scenario of RobotIK:
 import argparse
 from pathlib import Path
 
-import _plugins
 import pyrobotik as rk
 
 # A scenario of the Reception package: a visitor arrives at a hotel desk, the robot must check them in.
-SCENARIO = _plugins.folder() / "Reception/scenarios/check_in.scenario.yaml"
+SCENARIO = "Reception/scenarios/check_in.scenario.yaml"
 REPORT = Path("check_in.report.json")  # in the current folder
 
 

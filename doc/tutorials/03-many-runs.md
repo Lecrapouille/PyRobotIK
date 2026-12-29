@@ -2,7 +2,7 @@
 
 [⏫ Tutorials](README.md)
 
-One run that passes proves little. The visitor may come early or late, say her name or not; the cube may lie 2 cm to the left. A robot program is good when it passes in all these variants. In this tutorial, you play many runs in one call and you read their **report**. You need the setup of [the second tutorial](02-play-a-scenario.md): Python started in the plugins folder of RobotIK.
+One run that passes proves little. The visitor may come early or late, say her name or not; the cube may lie 2 cm to the left. A robot program is good when it passes in all these variants. In this tutorial, you play many runs in one call and you read their **report**. You need the setup of [the second tutorial](02-play-a-scenario.md).
 
 ## 📋 An experiment file
 

@@ -120,3 +120,18 @@ def test_a_backend_must_advance():
     with pytest.raises(NotImplementedError, match="advance"):
         rk.Backend().advance()
     assert rk.Backend().reset(None) == rk.Snapshot()
+
+
+def test_a_scenario_is_found_in_the_build_from_any_folder(monkeypatch, tmp_path):
+    # The current folder first, then the packages built with RobotIK; a file found nowhere is left to RobotIK.
+    built = tmp_path / "build/lib/robotik/plugins/Hello/x.scenario.yaml"
+    built.parent.mkdir(parents=True)
+    built.touch()
+    monkeypatch.setattr(_host, "BUILD_FILE", tmp_path / "none.json")
+    monkeypatch.setenv("ROBOTIK_BIN", str(tmp_path / "build/bin"))
+    monkeypatch.chdir(tmp_path)
+    assert _host.scenario_file("Hello/x.scenario.yaml") == str(built)
+    assert _host.scenario_file("Hello/y.scenario.yaml") == "Hello/y.scenario.yaml"
+    (tmp_path / "Hello").mkdir()
+    (tmp_path / "Hello/x.scenario.yaml").touch()
+    assert _host.scenario_file("Hello/x.scenario.yaml") == "Hello/x.scenario.yaml"

@@ -54,7 +54,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ._host import RobotikError, ended, find
+from ._host import RobotikError, ended, find, scenario_file
 from ._report import Check
 
 __all__ = ["Actor", "Answer", "Check", "ExternalError", "Pose", "Run", "Sentence", "Session"]
@@ -241,7 +241,7 @@ class Session:
         """Start a RobotIK host on `scenario` and a free port, and connect to it.
 
         Args:
-            scenario: A scenario file, or an experiment file (with robotik-run: play its runs with `next()`).
+            scenario: A scenario file, or an experiment file, found as for `rk.run` (with robotik-run: play its runs with `next()`).
             executable: `"robotik-run"` (no window) or `"robotik-sim"` (to watch the run), or the path of one. A
                 name is looked for in the folder of the environment variable ROBOTIK_BIN, else on the PATH.
             options: More arguments for its command line: `["--seed", "3"]`, `["--input", "host=Durand"]`,
@@ -256,7 +256,7 @@ class Session:
         """
         program = find(executable, executable if os.sep in str(executable) else None)
         process = subprocess.Popen(
-            [program, os.fspath(scenario), "--external", "0", *options],
+            [program, scenario_file(scenario), "--external", "0", *options],
             stdout=subprocess.DEVNULL if quiet else None,
             stderr=subprocess.PIPE,
             text=True,

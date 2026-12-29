@@ -11,7 +11,7 @@ import pytest
 
 import pyrobotik as rk
 import pyrobotik._viewer
-from pyrobotik import _native
+from pyrobotik import _host, _native
 
 np = pytest.importorskip("numpy")
 
@@ -22,7 +22,7 @@ BACKGROUND = np.array([31, 36, 46])
 def _view_built() -> bool:
     if not _native.available():
         return False
-    build = _native.build_folder()
+    build = _host.build_folder()
     return build is not None and (build / "lib" / "librobotik-viewer-c.so").exists()
 
 

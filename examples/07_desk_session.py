@@ -20,7 +20,7 @@ repository (set ROBOTIK_DIR when it is not next to this one). Give robotik-sim w
 
 import argparse
 
-import _plugins
+import _desk
 
 from pyrobotik.external import Pose, Sentence, Session
 
@@ -65,7 +65,6 @@ def main(executable: str, scenario: str) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("scenario", nargs="?", help="a scenario file; default: desk_external.scenario.yaml")
-    parser.add_argument("--executable", help="robotik-run or robotik-sim; default: robotik-run of the RobotIK build")
+    parser.add_argument("--executable", default="robotik-run", help="robotik-run (default) or robotik-sim")
     options = parser.parse_args()
-    main(options.executable or str(_plugins.robotik_run()),
-         options.scenario or str(_plugins.desk() / "scenarios" / "desk_external.scenario.yaml"))
+    main(options.executable, options.scenario or _desk.scenario())

@@ -98,7 +98,7 @@ Plays one scenario once and returns its result. A failed assertion gives a `Resu
 
 | Argument | Meaning |
 |----------|---------|
-| `path` | A scenario file (`x.scenario.yaml`, `x.rl.yaml`) of a RobotIK package: a folder with a `plugin.yaml` that lists it |
+| `path` | A scenario file (`x.scenario.yaml`, `x.rl.yaml`) of a RobotIK package: a folder with a `plugin.yaml` that lists it. Looked for in the current folder, then among the packages built with RobotIK: `"HelloWorld/scenarios/reach.scenario.yaml"` works from any folder. The same rule holds for `Experiment`, `Mission`, `rl` and `Session.launch` |
 | `seed` | The seed of the random draws; None takes the `seed` of the scenario file |
 | `inputs` | Values of some inputs of the scenario, by name: `{"host": "Durand", "arrival": 600}`. The others take their default. True and False are written `true` and `false` |
 | `backend` | Your simulator (a `Backend`), for a scenario whose physics is `backend: external` |

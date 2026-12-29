@@ -2,7 +2,7 @@
 
 [⏫ Tutorials](README.md)
 
-`rk.run` gives the verdict of a scenario once it ended. Sometimes you want to be inside the run: give the robot a goal, follow it, ask the world a question in the middle. In this tutorial, you load a pick-and-place scenario in your Python program, give a goal to its **planner**, and read what happened. You need the setup of [the first tutorial](01-drive-a-robot.md#-install), with the native part built, and Python started in the plugins folder of RobotIK.
+`rk.run` gives the verdict of a scenario once it ended. Sometimes you want to be inside the run: give the robot a goal, follow it, ask the world a question in the middle. In this tutorial, you load a pick-and-place scenario in your Python program, give a goal to its **planner**, and read what happened. You need the setup of [the first tutorial](01-drive-a-robot.md#-install), with the native part built.
 
 ## 📄 The scenario and its domain
 
