@@ -26,11 +26,11 @@ The scenario declares the values your simulator sends: `physics.metrics` for num
 
 Your simulator owns the clock. Each step sends the time since the reset, and that time must grow: RobotIK plays the story up to it. RobotIK never waits for the clock on the wall, so your simulator can run faster or slower than real time, or pause.
 
-This is why `Session.step(time)` takes an absolute time (2.53 s since the reset), not a duration. An absolute time cannot drift: a step lost or sent twice does not shift the story. A planned native binding will advance a simulation that RobotIK owns by a duration (`step(dt)`); the two names stay apart so that nobody mixes them.
+This is why `Session.step(time)` takes an absolute time (2.53 s since the reset), not a duration. An absolute time cannot drift: a step lost or sent twice does not shift the story. `Mission.step(dt)` takes a duration, because RobotIK owns the clock there.
 
 ```mermaid
 sequenceDiagram
-    participant S as Simulation
+    participant S as rk.run
     participant B as your Backend
     participant R as robotik-run --external
     S->>R: start, next run

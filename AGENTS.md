@@ -28,7 +28,7 @@ pyrobotik/__init__.py   public facade: everything a user imports
 pyrobotik/_host.py      find and call robotik-run (private)
 pyrobotik/_report.py    Check, Result, Report: the JSON report (private module, public classes)
 pyrobotik/_running.py   run() (in the process with rk_run, else robotik-run), Experiment (private module, public names)
-pyrobotik/_simulation.py Simulation, Backend, Snapshot (private module, public names)
+pyrobotik/_backend.py   Backend, Snapshot (private module, public names), and the loop that plays them
 pyrobotik/external.py   Session and the protocol types (public module)
 pyrobotik/_native.py    load librobotik-c.so (and librobotik-viewer-c.so) of the RobotIK build with ctypes (private)
 pyrobotik/_robot.py     Robot, Joints, Joint, RobotView, Sensors, Sensor, Camera (private module, public names)

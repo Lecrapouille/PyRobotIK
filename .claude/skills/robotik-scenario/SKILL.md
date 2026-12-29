@@ -9,7 +9,7 @@ Copied from the RobotIK repository (`../Robotik/.claude/skills/robotik-scenario/
 keep it in sync when RobotIK changes its files. Every path below (`demos/`,
 `doc/`, `build/`, `src/`) is relative to the RobotIK repository, not to
 PyRobotIK. From Python, play these files with `pyrobotik.run`,
-`pyrobotik.Experiment` or `pyrobotik.Simulation` (skill `pyrobotik-api`).
+`pyrobotik.run` or `pyrobotik.Experiment` (skill `pyrobotik-api`).
 
 ## Check the required information
 

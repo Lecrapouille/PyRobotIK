@@ -11,9 +11,6 @@ classDiagram
         +run() Report
         +combinations()
     }
-    class Simulation {
-        +run() Report
-    }
     class Backend {
         +reset(run) Snapshot
         +advance() Snapshot
@@ -47,10 +44,7 @@ classDiagram
         +conclude() Answer
     }
     Experiment ..> Report : run()
-    Experiment ..> Simulation : with a backend
-    Simulation ..> Report : run()
-    Simulation --> Backend : calls
-    Simulation --> Session : uses
+    Experiment --> Backend : backend=
     Report o-- Result
     Result o-- Check
 ```
@@ -346,7 +340,7 @@ It draws the links of each robot as a line, the boxes and bins of the world file
 
 ## 🔌 Backend
 
-Your simulator, as `Simulation` drives it. Derive from it, or write any class with the three methods.
+Your simulator, for a scenario whose physics is `backend: external`. Give it to `rk.run(path, backend=...)`, or to `rk.Experiment(path, backend=...)` for the runs of an experiment. Derive from `Backend`, or write any class with the three methods.
 
 | Method | Called | Returns |
 |--------|--------|---------|
@@ -365,12 +359,6 @@ What your simulator measures at one moment. A frozen dataclass; every field is o
 | `joints` | The joint positions of each robot: `{"robot": {"joint1": 0.3}}` (rad or m) |
 | `values` | The metrics and the answers to the queries that the scenario declares (`physics.metrics`, `physics.queries`), by name |
 | `said` | What your robot said since the last snapshot: a list of `Sentence`; ignored at a reset |
-
-## 🎬 Simulation
-
-`rk.Simulation(path, backend, *, seed=None, inputs=None, executable=None, verbose=False)`
-
-Plays a scenario or the runs of an experiment with your backend. `run()` returns the `Report`. `rk.run(path, backend=...)` and `rk.Experiment(path, backend=...)` use it.
 
 ## 🐞 RobotikError
 

@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- `pyrobotik.Simulation` is removed: it did what `run` and `Experiment` do with a `backend`. Write `rk.run(path, backend=MySimulator())` for one scenario, and `rk.Experiment(path, backend=MySimulator()).run()` for a report.
 - `pyrobotik.Mission.load(path)` is removed: write `rk.Mission(path)`, with the same arguments (`seed`, `view`). A mission now opens as a `Robot` and a `VectorEnv` do.
 - `cameras=` is removed from `pyrobotik.Window` and `pyrobotik.Offscreen`: a view only watches, so the run is the same with and without it. Remove the argument: write `rk.Window("pick")` where you wrote `rk.Window("pick", cameras=False)`. The scenario chooses whether the cameras of its robots see (see "Added"), not the view that watches. It needs the C interface of RobotIK version 3: build RobotIK again, then `python3 bindings/build.py`.
 - A scenario of RobotIK that reads camera pictures (`perception: { fidelity: sensed }`, the default) no longer falls back on the truth without a view: RobotIK removed `perception.blind`. `Mission`, `rk.run` and `rl.VectorEnv` then draw its cameras in the context of the view, or in a context without a screen of their own; a computer without a GPU gets a `RobotikError`. Write `perception: { fidelity: truth }` in a scenario whose cameras are not under test: it draws no camera and needs no GPU. RobotIK commit 33f6ae4e or later.

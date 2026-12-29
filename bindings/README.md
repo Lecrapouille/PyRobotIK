@@ -10,7 +10,7 @@ RobotIK is a C++ library. Python cannot call C++ classes directly. RobotIK gives
 
 ## Who uses it
 
-`Robot`, `Mission` and `rl.VectorEnv` run RobotIK inside the Python process, through `librobotik-c.so`. `run`, `Experiment` and `Simulation` do not need it: they start the programs of RobotIK (`robotik-run`, `robotik-sim`) and read their reports.
+`Robot`, `Mission` and `rl.VectorEnv` run RobotIK inside the Python process, through `librobotik-c.so`. `run` and `Experiment` do not need it: they start the programs of RobotIK (`robotik-run`, `robotik-sim`) and read their reports.
 
 ```mermaid
 flowchart LR

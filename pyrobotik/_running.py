@@ -18,9 +18,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from . import _host, _native, _viewer
+from . import _backend, _host, _native, _viewer
+from ._backend import Backend
 from ._report import Report, Result
-from ._simulation import Backend, Simulation
 
 __all__ = ["Experiment", "run"]
 
@@ -49,7 +49,7 @@ def run(
     plugin that crashes stops Python too: give `executable` to keep the run in its own program.
 
     With `backend`, your simulator owns the physics and the time, and RobotIK plays the story and judges the
-    assertions (see `Simulation`).
+    assertions (see `Backend`).
 
     A failed assertion is not an error: the result says it (`passed`, `failures`). An error is a run that could not
     be played.
@@ -92,7 +92,7 @@ def run(
     if view is not None and (backend is not None or executable is not None):
         raise ValueError("a view shows a run that RobotIK simulates in this process: no backend, no executable")
     if backend is not None:
-        report = Simulation(path, backend, seed=seed, inputs=inputs, executable=executable, verbose=verbose).run()
+        report = _backend.play(path, backend, seed=seed, inputs=inputs, executable=executable, verbose=verbose)
     elif executable is None and (view is not None or _native.available()):
         report = _play_here(path, seed, inputs, verbose, view)
     else:
@@ -182,7 +182,7 @@ class Experiment:
         seeds: For a scenario: the seeds to play each combination with; None plays it with the seed of the file.
         inputs: For a scenario: the values to try for each input, by name. A list (or a range, a tuple) gives the
             values to try; a single value is used in every run.
-        backend: Your simulator, for scenarios whose physics is `backend: external` (see `Simulation`).
+        backend: Your simulator, for scenarios whose physics is `backend: external` (see `Backend`).
         executable: The path of robotik-run; None looks in the folder of ROBOTIK_BIN, then on the PATH.
         verbose: Print what robotik-run prints. The runs are then played one at a time, so that the output of a run
             is not mixed with another.
@@ -254,7 +254,7 @@ class Experiment:
         jobs = 1 if self.backend is not None or self.verbose else (self.jobs or os.cpu_count() or 1)
         if self.is_file:
             if self.backend is not None:
-                return Simulation(self.path, self.backend, **common).run()
+                return _backend.play(self.path, self.backend, **common)
             return _host.play(self.path, jobs=jobs, **common)
         combinations = self.combinations()
         planned = [(values, seed) for values in combinations for seed in self.seeds]

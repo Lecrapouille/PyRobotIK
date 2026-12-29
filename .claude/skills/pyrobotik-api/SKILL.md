@@ -1,6 +1,6 @@
 ---
 name: pyrobotik-api
-description: Design, change or extend the public Python API of PyRobotIK (pyrobotik/: run, Result, Report, Experiment, Simulation, Backend, external.Session, Robot, Mission, rl.VectorEnv; the C API is RobotIK bindings/c/robotik_c.h), or add a test. Use for any change under pyrobotik/ or tests/, and before removing or renaming anything public.
+description: Design, change or extend the public Python API of PyRobotIK (pyrobotik/: run, Result, Report, Experiment, Backend, external.Session, Robot, Mission, rl.VectorEnv; the C API is RobotIK bindings/c/robotik_c.h), or add a test. Use for any change under pyrobotik/ or tests/, and before removing or renaming anything public.
 ---
 
 # PyRobotIK API
@@ -22,7 +22,7 @@ feature shows in 3 lines.
 
 | Level | Module | Who | Talks to |
 |-------|--------|-----|----------|
-| facade | `pyrobotik` (`run`, `Experiment`, `Simulation`, `Backend`, `Snapshot`, `Result`, `Report`, `Check`, `Robot`, `Mission`, `rl`, `Window`, `Offscreen`, `Plot`) | everyone | the levels below |
+| facade | `pyrobotik` (`run`, `Experiment`, `Backend`, `Snapshot`, `Result`, `Report`, `Check`, `Robot`, `Mission`, `rl`, `Window`, `Offscreen`, `Plot`) | everyone | the levels below |
 | process | `_host.py` (find `robotik-run`, call it with `--report`) | private | `robotik-run` command line + JSON report; `run()` uses it only without the native part or with `executable=` (else `rk_run`, same JSON) |
 | protocol | `pyrobotik.external` (`Session`, `Pose`, `Sentence`, `Run`, `Answer`, `Actor`) | bridge authors needing each step | `robotik-run --external` (JSON-RPC 2.0, RobotIK doc/reference/10-external-simulator.md) |
 | native | `_robot.py`, `_mission.py`, `rl.py`, `_viewer.py`, `_plot.py` over `_native.py` (ctypes) | private loader; users import the facade | `librobotik-c.so` of RobotIK: `bindings/c/robotik_c.h`, a C API (`rk_*`) over librobotik-runtime, autonomy and simulation; `librobotik-viewer-c.so` (`robotik_viewer_c.h`, `rkv_*`) for the view, loaded only when a view is opened |

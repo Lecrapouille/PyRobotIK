@@ -13,7 +13,7 @@ other simulator moves the people as the answers say. A RobotIK host listens on a
 JSON object per line (RobotIK: doc/reference/10-external-simulator.md): `robotik-run --external <port>` without a window,
 `robotik-sim --external <port>` to watch the run.
 
-This module is the low level: your program sends each step. Most programs prefer `pyrobotik.Simulation`, which runs
+This module is the low level: your program sends each step. Most programs prefer a `pyrobotik.Backend`: `rk.run` then runs
 the loop below for a `pyrobotik.Backend`. Use `Session` when your program must own the loop (a simulator that calls
 you, an asyncio program, a run you watch in robotik-sim).
 

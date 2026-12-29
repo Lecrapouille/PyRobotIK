@@ -67,9 +67,9 @@ class Desk(rk.Backend):
 
 
 def main(path: str) -> None:
-    # Simulation plays a scenario, or every run of an experiment, with this backend. It starts robotik-run with
-    # --external and calls reset, advance and apply until each run ends.
-    report = rk.Simulation(path, Desk(verbose=True)).run()
+    # An Experiment plays a scenario, or every run of an experiment file, with this backend. It starts robotik-run
+    # with --external and calls reset, advance and apply until each run ends. For one run: rk.run(path, backend=...).
+    report = rk.Experiment(path, backend=Desk(verbose=True)).run()
     print(report)
     for result in report:
         for check in result.checks:
