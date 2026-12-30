@@ -40,7 +40,7 @@ from ctypes import POINTER, c_double, c_float, c_longlong, c_uint8, c_void_p
 from pathlib import Path
 from typing import Any
 
-from . import _native, _viewer
+from . import _host, _native, _viewer
 from ._host import RobotikError
 
 __all__ = ["Environment", "VectorEnv"]
@@ -81,7 +81,7 @@ class VectorEnv:
         True
 
     Args:
-        path: A scenario file of a RobotIK package.
+        path: A scenario file of a RobotIK package, found as for `rk.run`.
         count: How many copies.
         threads: How many C++ threads step them; 0 takes one per core.
         seed: The master seed: copy i, episode k plays the seed derived from (seed, i, k).
@@ -137,7 +137,7 @@ class VectorEnv:
         weights = (c_double * max(1, len(rewards)))(*rewards.values())
         handle, own = _viewer.open_pool_seeing(
             lambda maker, eyes: library.rk_pool_open(
-                os.fspath(path).encode(), _native.plugins_folder(), (robot or "").encode(), int(count),
+                _host.scenario_file(path).encode(), _native.plugins_folder(), (robot or "").encode(), int(count),
                 int(threads), int(seed), "\n".join(observe).encode(), "\n".join(rewards).encode(), weights,
                 float(success), float(failure), float(control_period), float(physics_step), int(max_steps), maker,
                 min(_viewer.count_tiles(view), int(count)) if count > 0 else 0, eyes,

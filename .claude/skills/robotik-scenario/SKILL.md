@@ -9,7 +9,7 @@ Copied from the RobotIK repository (`../Robotik/.claude/skills/robotik-scenario/
 keep it in sync when RobotIK changes its files. Every path below (`demos/`,
 `doc/`, `build/`, `src/`) is relative to the RobotIK repository, not to
 PyRobotIK. From Python, play these files with `pyrobotik.run`,
-`pyrobotik.Experiment` or `pyrobotik.Simulation` (skill `pyrobotik-api`).
+`pyrobotik.run` or `pyrobotik.Experiment` (skill `pyrobotik-api`).
 
 ## Check the required information
 
@@ -120,7 +120,7 @@ cell:
 
 Resource `cell.top_camera` (faults, `requireSensor` on
 `RoboticCell::getDevices().robot()`); entity id `cell` is reserved.
-Doc: doc/reference/world-file.md#-devices-of-the-cell.
+Doc: doc/reference/02-world-file.md#-devices-of-the-cell.
 ## Scenario
 
 ```yaml
@@ -130,7 +130,7 @@ scenario:
   world: worlds/cell.world.yaml
   seed: 42
   controller: { behavior_tree: scenarios/main.bt.yaml }   # omit → ScenarioLogic::status ends the run
-  # or instead of a tree (doc/concepts/05-pddl-planner.md); entities need `kind: <pddl type>`:
+  # or instead of a tree (doc/concepts/08-pddl-planner.md); entities need `kind: <pddl type>`:
   # controller:
   #   planner:
   #     domain: scenarios/x.domain.pddl
@@ -153,7 +153,7 @@ scenario:
 Run ends on: controller success/failure, `stop_when`, `timeout`, failed
 assertion with `stop: true`.
 
-## Actors and story (doc/reference/story-file.md)
+## Actors and story (doc/reference/07-story-file.md)
 
 People/vehicles moved by data, not C++. World entity:
 

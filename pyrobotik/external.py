@@ -10,10 +10,10 @@
 A scenario whose physics is `backend: external` is played by RobotIK on what another simulator sends: its time, where
 its robot and its objects are, what its robot said. RobotIK runs the story (the people) and judges the assertions; the
 other simulator moves the people as the answers say. A RobotIK host listens on a TCP port and speaks JSON-RPC 2.0, one
-JSON object per line (RobotIK: doc/reference/external-simulator.md): `robotik-run --external <port>` without a window,
+JSON object per line (RobotIK: doc/reference/10-external-simulator.md): `robotik-run --external <port>` without a window,
 `robotik-sim --external <port>` to watch the run.
 
-This module is the low level: your program sends each step. Most programs prefer `pyrobotik.Simulation`, which runs
+This module is the low level: your program sends each step. Most programs prefer a `pyrobotik.Backend`: `rk.run` then runs
 the loop below for a `pyrobotik.Backend`. Use `Session` when your program must own the loop (a simulator that calls
 you, an asyncio program, a run you watch in robotik-sim).
 
@@ -54,7 +54,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ._host import RobotikError, ended, find
+from ._host import RobotikError, ended, find, scenario_file
 from ._report import Check
 
 __all__ = ["Actor", "Answer", "Check", "ExternalError", "Pose", "Run", "Sentence", "Session"]
@@ -241,7 +241,7 @@ class Session:
         """Start a RobotIK host on `scenario` and a free port, and connect to it.
 
         Args:
-            scenario: A scenario file, or an experiment file (with robotik-run: play its runs with `next()`).
+            scenario: A scenario file, or an experiment file, found as for `rk.run` (with robotik-run: play its runs with `next()`).
             executable: `"robotik-run"` (no window) or `"robotik-sim"` (to watch the run), or the path of one. A
                 name is looked for in the folder of the environment variable ROBOTIK_BIN, else on the PATH.
             options: More arguments for its command line: `["--seed", "3"]`, `["--input", "host=Durand"]`,
@@ -256,7 +256,7 @@ class Session:
         """
         program = find(executable, executable if os.sep in str(executable) else None)
         process = subprocess.Popen(
-            [program, os.fspath(scenario), "--external", "0", *options],
+            [program, scenario_file(scenario), "--external", "0", *options],
             stdout=subprocess.DEVNULL if quiet else None,
             stderr=subprocess.PIPE,
             text=True,

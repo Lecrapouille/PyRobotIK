@@ -16,20 +16,19 @@ the steps. To play a scenario to its end in one call and only read the verdict, 
 
 import argparse
 
-import _plugins
 import pyrobotik as rk
 
 # A scenario of the PickAndPlace package of RobotIK. Its world has a 6-axis arm with a suction cup, a red cube and an
 # open box. Its controller is a planner: it knows the actions of the robot (pick, place...) written in PDDL, a
 # language of planning.
-SCENARIO = _plugins.folder() / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"
+SCENARIO = "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"
 
 
 def main(view: rk.Window | rk.Plot | None) -> None:
     """Give the goal and check it; `view` shows the scenario, or None."""
     # 1. Load the scenario. Nothing has moved yet: the clock of the scenario is at 0 s. `with` closes the mission
     #    at the end of the block, like a C++ destructor at the end of a scope.
-    with rk.Mission.load(SCENARIO, view=view) as mission:
+    with rk.Mission(SCENARIO, view=view) as mission:
         print("clock:", mission.time, "s, status:", mission.status)
 
         # 2. Ask a question about the world. "inside" is a query of RobotIK: is the cube in the volume of the box?

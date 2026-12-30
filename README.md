@@ -84,7 +84,7 @@ Load a scenario and give the robot a goal. The planner calculates the steps to r
 [Tutorial](doc/tutorials/04-a-mission-that-plans.md) · [02_plan_mission.py](examples/02_plan_mission.py) (`--gui` or `--plot`: watch it in 3D)
 
 ```python
-mission = rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
+mission = rk.Mission("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
 mission.achieve("(in red_cube box)")       # ask the robot to put the cube in the box
 mission.holds("(inside red_cube box)")     # is the cube inside the box?
 result = mission.run()                     # the result of the run

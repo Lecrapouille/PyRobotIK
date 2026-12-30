@@ -6,7 +6,7 @@
 
 """Build the C interfaces of RobotIK (librobotik-c.so, librobotik-viewer-c.so) and record the build PyRobotIK uses.
 
-The C interfaces live in RobotIK (src/capi/robotik_c.h, robotik_viewer_c.h for the 3D view): this script runs
+The C interfaces live in RobotIK (bindings/c/robotik_c.h, robotik_viewer_c.h for the 3D view): this script runs
 `make robotik-c robotik-viewer-c` in the RobotIK folder, then writes pyrobotik/_robotik_build.json. PyRobotIK finds there the library, the programs, the plugin packages and
 the data of RobotIK, without ROBOTIK_BIN.
 

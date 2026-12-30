@@ -9,7 +9,7 @@
 
 RobotIK (https://github.com/Lecrapouille/Robotik) simulates robots and judges their missions. PyRobotIK gives it to
 Python at two levels. The native part (`Robot`, `Mission`, `rl`) runs RobotIK in this process; build it once with
-`python3 bindings/build.py`. The process part (`run`, `Experiment`, `Simulation`) drives the programs of RobotIK
+`python3 bindings/build.py`. The process part (`run`, `Experiment`) drives the programs of RobotIK
 and needs only ROBOTIK_BIN.
 
     import pyrobotik as rk
@@ -20,7 +20,7 @@ and needs only ROBOTIK_BIN.
 
     q = robot.ik("tool0", position=(0.4, 0, 0.5))                  # kinematics
 
-    mission = rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
+    mission = rk.Mission("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
     mission.achieve("(in red_cube box)")                            # autonomy
 
     assert rk.run("HelloWorld/scenarios/reach.scenario.yaml").passed               # validation
@@ -28,20 +28,20 @@ and needs only ROBOTIK_BIN.
     env = rk.rl.VectorEnv("HelloWorld/scenarios/hello.scenario.yaml", count=128)   # reinforcement learning
 
     with rk.Window("pick") as window:                                # see it in 3D (rk.Plot: matplotlib)
-        rk.Mission.load("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=window).run()
+        rk.Mission("PickAndPlace/scenarios/pick_and_place.scenario.yaml", view=window).run()
 
 Documentation: doc/README.md of the repository.
 """
 
 from typing import Any
 
+from ._backend import Backend, Snapshot
 from ._host import RobotikError
 from ._mission import Mission
 from ._plot import Plot
 from ._report import Check, Report, Result
 from ._robot import Camera, Joint, JointLimits, Joints, Robot, RobotView, Sensor, Sensors
 from ._running import Experiment, run
-from ._simulation import Backend, Simulation, Snapshot
 from ._viewer import Offscreen, Window
 from .external import Answer, ExternalError, Pose, Run, Sentence
 
@@ -49,7 +49,7 @@ __version__ = "0.5.0"
 
 # The names live in private modules: show them as `pyrobotik.X` in messages, `help()` and tracebacks.
 for _public in (Backend, Camera, Check, Experiment, Joint, JointLimits, Joints, Mission, Offscreen, Plot, Report, Result,
-                Robot, RobotView, RobotikError, Sensor, Sensors, Simulation, Snapshot, Window, run):
+                Robot, RobotView, RobotikError, Sensor, Sensors, Snapshot, Window, run):
     _public.__module__ = __name__
 del _public
 
@@ -76,7 +76,6 @@ __all__ = [
     "Sensor",
     "Sensors",
     "Sentence",
-    "Simulation",
     "Snapshot",
     "Window",
     "rl",

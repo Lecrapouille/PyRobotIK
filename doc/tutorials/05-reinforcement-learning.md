@@ -2,7 +2,7 @@
 
 [⏫ Tutorials](README.md)
 
-In reinforcement learning, a program (the **policy**) learns what to do by trying: it acts, receives a **reward**, and keeps what brings more reward. It needs thousands of tries, so the simulation must run many copies of the world at once. In this tutorial, you turn a scenario into 128 environments stepped together by RobotIK, and a short program learns joint targets for an arm. You need the setup of [the first tutorial](01-drive-a-robot.md#-install), the native part built, numpy, and Python started in the plugins folder of RobotIK.
+In reinforcement learning, a program (the **policy**) learns what to do by trying: it acts, receives a **reward**, and keeps what brings more reward. It needs thousands of tries, so the simulation must run many copies of the world at once. In this tutorial, you turn a scenario into 128 environments stepped together by RobotIK, and a short program learns joint targets for an arm. You need the setup of [the first tutorial](01-drive-a-robot.md#-install), the native part built and numpy.
 
 ## 🧩 A scenario as an environment
 

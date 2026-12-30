@@ -18,7 +18,7 @@ next to this one). Give another scenario, or desk_external.experiment.yaml, as a
 
 import argparse
 
-import _plugins
+import _desk
 
 import pyrobotik as rk
 
@@ -67,9 +67,9 @@ class Desk(rk.Backend):
 
 
 def main(path: str) -> None:
-    # Simulation plays a scenario, or every run of an experiment, with this backend. It starts robotik-run with
-    # --external and calls reset, advance and apply until each run ends.
-    report = rk.Simulation(path, Desk(verbose=True)).run()
+    # An Experiment plays a scenario, or every run of an experiment file, with this backend. It starts robotik-run
+    # with --external and calls reset, advance and apply until each run ends. For one run: rk.run(path, backend=...).
+    report = rk.Experiment(path, backend=Desk(verbose=True)).run()
     print(report)
     for result in report:
         for check in result.checks:
@@ -80,4 +80,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("path", nargs="?", help="a scenario or an experiment file; default: desk_external.scenario.yaml")
     options = parser.parse_args()
-    main(options.path or str(_plugins.desk() / "scenarios" / "desk_external.scenario.yaml"))
+    main(options.path or _desk.scenario())

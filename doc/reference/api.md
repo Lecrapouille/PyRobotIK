@@ -11,9 +11,6 @@ classDiagram
         +run() Report
         +combinations()
     }
-    class Simulation {
-        +run() Report
-    }
     class Backend {
         +reset(run) Snapshot
         +advance() Snapshot
@@ -47,10 +44,7 @@ classDiagram
         +conclude() Answer
     }
     Experiment ..> Report : run()
-    Experiment ..> Simulation : with a backend
-    Simulation ..> Report : run()
-    Simulation --> Backend : calls
-    Simulation --> Session : uses
+    Experiment --> Backend : backend=
     Report o-- Result
     Result o-- Check
 ```
@@ -66,7 +60,6 @@ classDiagram
         +picture(width, height)
     }
     class Mission {
-        +load(path, seed, view)$
         +run() Result
         +achieve(goals) bool
         +picture(width, height)
@@ -98,7 +91,7 @@ Plays one scenario once and returns its result. A failed assertion gives a `Resu
 
 | Argument | Meaning |
 |----------|---------|
-| `path` | A scenario file (`x.scenario.yaml`, `x.rl.yaml`) of a RobotIK package: a folder with a `plugin.yaml` that lists it |
+| `path` | A scenario file (`x.scenario.yaml`, `x.rl.yaml`) of a RobotIK package: a folder with a `plugin.yaml` that lists it. Looked for in the current folder, then among the packages built with RobotIK: `"HelloWorld/scenarios/reach.scenario.yaml"` works from any folder. The same rule holds for `Experiment`, `Mission`, `rl` and `Session.launch` |
 | `seed` | The seed of the random draws; None takes the `seed` of the scenario file |
 | `inputs` | Values of some inputs of the scenario, by name: `{"host": "Durand", "arrival": 600}`. The others take their default. True and False are written `true` and `false` |
 | `backend` | Your simulator (a `Backend`), for a scenario whose physics is `backend: external` |
@@ -245,14 +238,14 @@ One robot alone, simulated by MuJoCo in your process: no scenario, no other obje
 A camera has a picture only when its scenario reads pictures: `perception: { fidelity: sensed }`, the default of RobotIK. A `truth` or `noisy_truth` scenario draws no camera, with or without a view, and needs no GPU ([Simulated and real sensors](https://github.com/Lecrapouille/Robotik/blob/master/doc/concepts/12-simulated-and-real-sensors.md)). RobotIK draws a camera with OpenGL after the step in which it asked for a picture, and the camera takes it at its next sample; the time and the pose of the picture are those of the world drawn. With a `Window` or an `Offscreen` as `view`, the cameras are drawn in its context. Without one (no view, or a `Plot`), the mission opens its own context without a screen and closes it with itself, as `robotik-sim --headless` does. RobotIK has one OpenGL context at a time: if another `Window` or `Offscreen` is open, give it as `view`. Step the mission in the thread that opened it.
 
 ```python
-with rk.Mission.load("PickAndPlace/scenarios/pick_and_place_vision.scenario.yaml") as mission:
+with rk.Mission("PickAndPlace/scenarios/pick_and_place_vision.scenario.yaml") as mission:
     mission.step(0.01, 20)
     picture = mission.robot.sensors["wrist_camera"].read()     # (240, 320, 3)
 ```
 
 ## 🎯 Mission
 
-`rk.Mission.load(path, *, seed=None, view=None)`
+`rk.Mission(path, *, seed=None, view=None)`
 
 A scenario played in your process, one step at a time: its world, its robot, its controller (behavior tree or planner), its assertions. A `with` block closes it. `view` shows it in 3D, framed as its package asks ([Window and Offscreen](#-window-and-offscreen)). A scenario that reads pictures has its robot cameras drawn ([Sensors and Camera](#-sensors-and-camera)).
 
@@ -265,7 +258,7 @@ A scenario played in your process, one step at a time: its world, its robot, its
 | `checks` | A `Check` for each assertion, so far |
 | `step(dt=0.01, count=1)` | Advance by `count` steps, or until the end. Returns True while the scenario runs |
 | `run(timeout=None, dt=0.01)` | Advance until the end (or `timeout` more seconds) and return the `Result` |
-| `achieve(*goals, timeout=60)` | Give PDDL literals to the planner as its goal (`"(in red_cube box)"`), then advance until it reaches them (True) or gives up, or the time runs out (False). Needs a scenario whose controller is a planner. One `achieve` per run: the run ends when the goal is reached |
+| `achieve(*goals, timeout=60)` | Give PDDL literals to the planner as its goal (`"(in red_cube box)"`; with `"(in ?thing box)"`, the planner chooses the object), then advance until it reaches them (True) or gives up, or the time runs out (False). Needs a scenario whose controller is a planner. One `achieve` per run: the run ends when the goal is reached |
 | `evaluate(condition)` | The value of a condition of RobotIK now (`"(distance robot.tool0 red_cube)"`, `"time"`, a metric); None when it has no value |
 | `holds(condition)` | True when a condition holds now |
 | `result()` | The `Result` so far; final once `finished` is True |
@@ -347,7 +340,7 @@ It draws the links of each robot as a line, the boxes and bins of the world file
 
 ## 🔌 Backend
 
-Your simulator, as `Simulation` drives it. Derive from it, or write any class with the three methods.
+Your simulator, for a scenario whose physics is `backend: external`. Give it to `rk.run(path, backend=...)`, or to `rk.Experiment(path, backend=...)` for the runs of an experiment. Derive from `Backend`, or write any class with the three methods.
 
 | Method | Called | Returns |
 |--------|--------|---------|
@@ -366,12 +359,6 @@ What your simulator measures at one moment. A frozen dataclass; every field is o
 | `joints` | The joint positions of each robot: `{"robot": {"joint1": 0.3}}` (rad or m) |
 | `values` | The metrics and the answers to the queries that the scenario declares (`physics.metrics`, `physics.queries`), by name |
 | `said` | What your robot said since the last snapshot: a list of `Sentence`; ignored at a reset |
-
-## 🎬 Simulation
-
-`rk.Simulation(path, backend, *, seed=None, inputs=None, executable=None, verbose=False)`
-
-Plays a scenario or the runs of an experiment with your backend. `run()` returns the `Report`. `rk.run(path, backend=...)` and `rk.Experiment(path, backend=...)` use it.
 
 ## 🐞 RobotikError
 

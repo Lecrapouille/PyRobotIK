@@ -18,9 +18,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from . import _host, _native, _viewer
+from . import _backend, _host, _native, _viewer
+from ._backend import Backend
 from ._report import Report, Result
-from ._simulation import Backend, Simulation
 
 __all__ = ["Experiment", "run"]
 
@@ -49,7 +49,7 @@ def run(
     plugin that crashes stops Python too: give `executable` to keep the run in its own program.
 
     With `backend`, your simulator owns the physics and the time, and RobotIK plays the story and judges the
-    assertions (see `Simulation`).
+    assertions (see `Backend`).
 
     A failed assertion is not an error: the result says it (`passed`, `failures`). An error is a run that could not
     be played.
@@ -64,7 +64,8 @@ def run(
 
     Args:
         path: A scenario file (`x.scenario.yaml`, or `x.rl.yaml`) of a RobotIK package: a folder with a
-            `plugin.yaml` that lists it.
+            `plugin.yaml` that lists it. From the current folder, else among the packages built with RobotIK:
+            `"HelloWorld/scenarios/reach.scenario.yaml"` works from any folder.
         seed: The seed of the random draws; None takes the seed of the scenario file. The same seed and the same
             inputs play the same run again.
         inputs: The value of some inputs of the scenario, by name (`{"host": "Durand", "arrival": 600}`); the others
@@ -91,7 +92,7 @@ def run(
     if view is not None and (backend is not None or executable is not None):
         raise ValueError("a view shows a run that RobotIK simulates in this process: no backend, no executable")
     if backend is not None:
-        report = Simulation(path, backend, seed=seed, inputs=inputs, executable=executable, verbose=verbose).run()
+        report = _backend.play(path, backend, seed=seed, inputs=inputs, executable=executable, verbose=verbose)
     elif executable is None and (view is not None or _native.available()):
         report = _play_here(path, seed, inputs, verbose, view)
     else:
@@ -134,7 +135,7 @@ def _play_here(
     eyes = None
     try:
         text, eyes = _viewer.open_seeing(
-            lambda maker: library.rk_run(os.fspath(path).encode(), -1 if seed is None else int(seed),
+            lambda maker: library.rk_run(_host.scenario_file(path).encode(), -1 if seed is None else int(seed),
                                          "\n".join(lines).encode(), None, _native.plugins_folder(), int(verbose),
                                          maker, stepped, None),
             view)
@@ -148,7 +149,7 @@ def _play_here(
     if text is None:
         message = _native.error()
         error = _host.ConstraintError if _host.CONSTRAINT_MESSAGE in message else _host.RobotikError
-        raise error(message if os.fspath(path) in message else f"{os.fspath(path)}: {message}")
+        raise error(message if _host.scenario_file(path) in message else f"{os.fspath(path)}: {message}")
     return Report.from_json(json.loads(text))
 
 
@@ -158,7 +159,7 @@ class Experiment:
     Two ways to give the runs:
 
     - an experiment file (`x.experiment.yaml`) of RobotIK lists its cases and its seeds (RobotIK:
-      doc/reference/experiment-file.md);
+      doc/reference/08-experiment-file.md);
     - a scenario file and, in Python, the values to try: every combination of `inputs`, with every seed of
       `seeds`.
 
@@ -177,11 +178,11 @@ class Experiment:
                    seeds=range(10))
 
     Args:
-        path: An experiment file, or a scenario file.
+        path: An experiment file, or a scenario file, found as for `run`.
         seeds: For a scenario: the seeds to play each combination with; None plays it with the seed of the file.
         inputs: For a scenario: the values to try for each input, by name. A list (or a range, a tuple) gives the
             values to try; a single value is used in every run.
-        backend: Your simulator, for scenarios whose physics is `backend: external` (see `Simulation`).
+        backend: Your simulator, for scenarios whose physics is `backend: external` (see `Backend`).
         executable: The path of robotik-run; None looks in the folder of ROBOTIK_BIN, then on the PATH.
         verbose: Print what robotik-run prints. The runs are then played one at a time, so that the output of a run
             is not mixed with another.
@@ -253,7 +254,7 @@ class Experiment:
         jobs = 1 if self.backend is not None or self.verbose else (self.jobs or os.cpu_count() or 1)
         if self.is_file:
             if self.backend is not None:
-                return Simulation(self.path, self.backend, **common).run()
+                return _backend.play(self.path, self.backend, **common)
             return _host.play(self.path, jobs=jobs, **common)
         combinations = self.combinations()
         planned = [(values, seed) for values in combinations for seed in self.seeds]

@@ -80,7 +80,7 @@ def test_a_bad_period_is_an_error_and_moves_nothing():
 
 
 def test_a_mission_reaches_a_goal_with_its_planner(plugins):
-    with rk.Mission.load(plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml") as mission:
+    with rk.Mission(plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml") as mission:
         assert mission.status == "IDLE" and mission.robot.joints.names[0] == "joint1"
         assert mission.achieve("(in red_cube box)") and mission.status == "SUCCESS"
         assert mission.holds("(inside red_cube box)")
@@ -94,11 +94,13 @@ def test_a_mission_reaches_a_goal_with_its_planner(plugins):
         mission.reset()
         with pytest.raises(rk.RobotikError, match="not closed"):
             mission.achieve("(in red_cube")
+        assert mission.achieve("(in ?thing box)")                  # the planner chooses the object
+        assert mission.holds("(inside red_cube box)")
 
 
 def test_a_mission_plays_a_tree_and_refuses_a_goal(plugins):
-    with rk.Mission.load(plugins / "HelloWorld/scenarios/skills.scenario.yaml", seed=2) as mission:
-        with pytest.raises(rk.RobotikError, match="no planner"):
+    with rk.Mission(plugins / "HelloWorld/scenarios/skills.scenario.yaml", seed=2) as mission:
+        with pytest.raises(rk.RobotikError, match="needs a PDDL domain"):
             mission.achieve("(in a b)")
         assert mission.step(0.01, 10) is False and mission.time == pytest.approx(0.1)
         result = mission.run()

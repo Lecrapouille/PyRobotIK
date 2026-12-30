@@ -2,7 +2,7 @@
 
 # bindings: where PyRobotIK finds RobotIK
 
-RobotIK is a C++ library. Python cannot call C++ classes directly. RobotIK gives a C interface for other languages, `librobotik-c.so` (header `src/capi/robotik_c.h` in RobotIK). PyRobotIK loads it with `ctypes`. This folder holds only the script that builds it and records where it is.
+RobotIK is a C++ library. Python cannot call C++ classes directly. RobotIK gives a C interface for other languages, `librobotik-c.so` (header `bindings/c/robotik_c.h` in RobotIK). PyRobotIK loads it with `ctypes`. This folder holds only the script that builds it and records where it is.
 
 | File | What it does |
 |------|--------------|
@@ -10,12 +10,12 @@ RobotIK is a C++ library. Python cannot call C++ classes directly. RobotIK gives
 
 ## Who uses it
 
-`Robot`, `Mission` and `rl.VectorEnv` run RobotIK inside the Python process, through `librobotik-c.so`. `run`, `Experiment` and `Simulation` do not need it: they start the programs of RobotIK (`robotik-run`, `robotik-sim`) and read their reports.
+`Robot`, `Mission` and `rl.VectorEnv` run RobotIK inside the Python process, through `librobotik-c.so`. `run` and `Experiment` do not need it: they start the programs of RobotIK (`robotik-run`, `robotik-sim`) and read their reports.
 
 ```mermaid
 flowchart LR
     user["your Python program"] --> facade["pyrobotik: Robot, Mission, rl"]
-    facade -- ctypes --> lib["librobotik-c.so (RobotIK src/capi)"]
+    facade -- ctypes --> lib["librobotik-c.so (RobotIK bindings/c)"]
     lib --> robotik["RobotIK: StandaloneRobot, StandaloneSimulation, EnvironmentPool"]
 ```
 
@@ -49,6 +49,6 @@ Why C and `ctypes`, not pybind11 or a Python extension:
 
 ## Add a function
 
-1. Add an `rk_*` function to `src/capi/robotik_c.h` and `robotik_c.cpp` in RobotIK, with a test in `tests/CApi/`. Wrap its body in `guarded(...)`, so that an exception becomes an error code. If it changes an existing function, raise `RK_API_VERSION`.
+1. Add an `rk_*` function to `bindings/c/robotik_c.h` and `robotik_c.cpp` in RobotIK, with a test in `tests/CApi/`. Wrap its body in `guarded(...)`, so that an exception becomes an error code. If it changes an existing function, raise `RK_API_VERSION`.
 2. Declare its arguments and its result in `pyrobotik/_native.py` (the table of signatures); raise `API_VERSION` with RobotIK.
 3. Call it from the Python class, then add a test (skill `pyrobotik-api`).

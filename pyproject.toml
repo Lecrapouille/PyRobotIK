@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
-# Python for RobotIK. The process part (run, Experiment, Simulation) is pure
+# Python for RobotIK. The process part (run, Experiment) is pure
 # Python and drives the programs of RobotIK; the native part (Robot, Mission,
 # rl) is bindings/robotik_c.cpp, built by bindings/build.py.
 

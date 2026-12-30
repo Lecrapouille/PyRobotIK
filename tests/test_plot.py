@@ -51,7 +51,7 @@ def test_a_robot_draws_its_links_its_path_and_the_marks():
 
 def test_a_mission_draws_its_objects(plugins):
     with rk.Plot() as plot:
-        with rk.Mission.load(plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml", view=plot) as mission:
+        with rk.Mission(plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml", view=plot) as mission:
             mission.step(count=10)
             kinds = names(plot)
             assert kinds["red_cube"] == "box"
@@ -92,7 +92,7 @@ def test_a_figure_closed_by_the_user_stops_the_run(plugins):
 
 def test_a_mission_goes_on_without_a_figure_closed_by_the_user(plugins):
     with rk.Plot() as plot:
-        with rk.Mission.load(plugins / "HelloWorld/scenarios/hello.scenario.yaml", view=plot) as mission:
+        with rk.Mission(plugins / "HelloWorld/scenarios/hello.scenario.yaml", view=plot) as mission:
             mission.step(count=2)
             close_by_user(plot)
             with pytest.raises(SystemExit):

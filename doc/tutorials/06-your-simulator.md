@@ -36,7 +36,7 @@ scenario:
     - { name: she reaches the desk, condition: (at visitor at_desk 0.15), eventually: true }
 ```
 
-Three lines make it a scenario for another simulator. `backend: external` says that RobotIK simulates nothing: your simulator sends the time and where the robot is. `queries: [ skill_succeeded ]` says that your simulator answers the question `(skill_succeeded CheckIn)`, because the robot program runs in your simulator, not in RobotIK. The `story` is the part of RobotIK: it moves the visitor and makes her talk. The [story file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/story-file.md) page of RobotIK describes it.
+Three lines make it a scenario for another simulator. `backend: external` says that RobotIK simulates nothing: your simulator sends the time and where the robot is. `queries: [ skill_succeeded ]` says that your simulator answers the question `(skill_succeeded CheckIn)`, because the robot program runs in your simulator, not in RobotIK. The `story` is the part of RobotIK: it moves the visitor and makes her talk. The [story file](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/07-story-file.md) page of RobotIK describes it.
 
 ## 🔌 The backend
 

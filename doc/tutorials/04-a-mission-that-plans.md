@@ -2,7 +2,7 @@
 
 [⏫ Tutorials](README.md)
 
-`rk.run` gives the verdict of a scenario once it ended. Sometimes you want to be inside the run: give the robot a goal, follow it, ask the world a question in the middle. In this tutorial, you load a pick-and-place scenario in your Python program, give a goal to its **planner**, and read what happened. You need the setup of [the first tutorial](01-drive-a-robot.md#-install), with the native part built, and Python started in the plugins folder of RobotIK.
+`rk.run` gives the verdict of a scenario once it ended. Sometimes you want to be inside the run: give the robot a goal, follow it, ask the world a question in the middle. In this tutorial, you load a pick-and-place scenario in your Python program, give a goal to its **planner**, and read what happened. You need the setup of [the first tutorial](01-drive-a-robot.md#-install), with the native part built.
 
 ## 📄 The scenario and its domain
 
@@ -25,13 +25,13 @@ A planner chooses the actions that lead to a goal. It reads them in a **domain**
     :effect (and (holding ?o) (not (hand_empty))))
 ```
 
-The goal `(in red_cube box)` is a **literal**: a fact that must become true. The C++ of the package binds each action to the skills of the robot (move above the cube, go down, turn the vacuum on...). [The PDDL planner](https://github.com/Lecrapouille/Robotik/blob/master/doc/concepts/05-pddl-planner.md) in RobotIK explains how.
+The goal `(in red_cube box)` is a **literal**: a fact that must become true. The C++ of the package binds each action to the skills of the robot (move above the cube, go down, turn the vacuum on...). [The PDDL planner](https://github.com/Lecrapouille/Robotik/blob/master/doc/concepts/08-pddl-planner.md) in RobotIK explains how.
 
 ## ▶ Load the mission
 
 ```python
 >>> import pyrobotik as rk
->>> mission = rk.Mission.load("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
+>>> mission = rk.Mission("PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml")
 >>> mission
 Mission('pick_and_place_pddl', time=0, status='IDLE')
 ```
@@ -60,11 +60,10 @@ True
 
 `achieve` gave the goal to the planner, then advanced the simulation until the planner reached it: 6.17 seconds of simulated time. The planner found the plan detect, pick, place; the skills moved the arm; the cup took the cube and dropped it in the box. `achieve` returns False if the planner gives up or if the time runs out (`timeout=60` seconds by default).
 
-The goal is any literal of the domain. To stop with the cube in the cup, ask for `(holding red_cube)`. A goal that does not fit the domain is refused before anything moves, with the message of RobotIK:
+The goal is any literal of the domain. To stop with the cube in the cup, ask for `(holding red_cube)`. A word that starts with `?` is any object: with `(in ?thing box)`, the planner chooses what goes in the box. A goal that does not fit the domain is refused before anything moves, with the message of RobotIK:
 
 ```text
-pyrobotik.RobotikError: achieve: the planner setup has 1 problem(s):
-  - planner.goal: (in blue_cube box): 'blue_cube' is neither an entity with a kind nor a constant
+pyrobotik.RobotikError: achieve: submit: (in blue_cube box): 'blue_cube' is neither an entity with a kind nor a constant
 ```
 
 ## ✅ The verdict

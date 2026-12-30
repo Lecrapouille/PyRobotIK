@@ -11,7 +11,7 @@ import pytest
 
 import pyrobotik as rk
 import pyrobotik._viewer
-from pyrobotik import _native
+from pyrobotik import _host, _native
 
 np = pytest.importorskip("numpy")
 
@@ -22,7 +22,7 @@ BACKGROUND = np.array([31, 36, 46])
 def _view_built() -> bool:
     if not _native.available():
         return False
-    build = _native.build_folder()
+    build = _host.build_folder()
     return build is not None and (build / "lib" / "librobotik-viewer-c.so").exists()
 
 
@@ -78,9 +78,9 @@ def test_a_wrong_path_or_mark_is_refused(offscreen):
 
 def test_a_view_does_not_change_the_run(offscreen, plugins):
     scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place.scenario.yaml"
-    with rk.Mission.load(scenario) as headless:
+    with rk.Mission(scenario) as headless:
         alone = headless.run()
-    with rk.Mission.load(scenario, view=offscreen) as watched:
+    with rk.Mission(scenario, view=offscreen) as watched:
         seen = watched.run()
         assert drawn(watched.picture(160, 120)) > 160 * 120 // 20
     assert seen.passed == alone.passed
@@ -193,29 +193,29 @@ def test_the_scenario_chooses_whether_its_cameras_see(offscreen, plugins):
     truth = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_pddl.scenario.yaml"
     sensed = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_vision.scenario.yaml"
     # perception: truth draws no camera, even with a view.
-    with rk.Mission.load(truth, view=offscreen) as blind:
+    with rk.Mission(truth, view=offscreen) as blind:
         camera = blind.robot.sensors["wrist_camera"]
         assert isinstance(camera, rk.Camera) and camera.type == "camera"
         blind.step(0.01, 20)
         assert camera.read() is None
     # perception: sensed draws the cameras in the context of the view.
-    with rk.Mission.load(sensed, view=offscreen) as mission:
+    with rk.Mission(sensed, view=offscreen) as mission:
         mission.step(0.01, 20)
         picture = mission.robot.sensors["wrist_camera"].read()
         assert picture.ndim == 3 and picture.shape[2] == 3 and picture.dtype == np.uint8
         assert picture.any()
     # Without the view, a sensed scenario needs a context of the mission: RobotIK has one at a time.
     with pytest.raises(rk.RobotikError, match="one OpenGL context"):
-        rk.Mission.load(sensed)
+        rk.Mission(sensed)
     # A truth scenario needs no context: it opens while the view holds it.
-    with rk.Mission.load(truth):
+    with rk.Mission(truth):
         pass
 
 
 def test_a_sensed_mission_without_a_view_draws_in_its_own_context(plugins):
     scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_vision.scenario.yaml"
     try:
-        mission = rk.Mission.load(scenario)
+        mission = rk.Mission(scenario)
     except rk.RobotikError as error:
         pytest.skip(f"no OpenGL context without a window: {error}")
     with mission:
@@ -258,6 +258,6 @@ def test_every_copy_of_a_vector_env_sees_when_the_scenario_reads_pictures(offscr
 def test_pick_and_place_passes_with_its_camera(offscreen, plugins):
     # The perception reads real pictures: the cup that hides the cube near the grasp must not move the belief.
     scenario = plugins / "PickAndPlace" / "scenarios" / "pick_and_place_vision.scenario.yaml"
-    with rk.Mission.load(scenario, view=offscreen) as mission:
+    with rk.Mission(scenario, view=offscreen) as mission:
         result = mission.run()
     assert result.passed, result.failures

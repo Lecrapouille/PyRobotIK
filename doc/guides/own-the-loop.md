@@ -2,7 +2,7 @@
 
 [⏫ Guides](README.md)
 
-Goal: your program sends each step to RobotIK itself, with `pyrobotik.external.Session`. A `Backend` ([Connect your simulator](../tutorials/06-your-simulator.md)) is simpler: `Simulation` runs the loop and calls your methods. Use a session when the loop is not yours to give: your simulator calls your code at each step (a plugin of a game engine, a ROS node), your program is an asyncio program, or you want to watch the run in `robotik-sim`.
+Goal: your program sends each step to RobotIK itself, with `pyrobotik.external.Session`. A `Backend` ([Connect your simulator](../tutorials/06-your-simulator.md)) is simpler: `rk.run` runs the loop and calls your methods. Use a session when the loop is not yours to give: your simulator calls your code at each step (a plugin of a game engine, a ROS node), your program is an asyncio program, or you want to watch the run in `robotik-sim`.
 
 ## 🪜 Steps
 
@@ -86,4 +86,4 @@ with Session.launch("my_package/experiments/greeter.experiment.yaml") as session
 
 - [API](../reference/api.md#-pyrobotikexternal): every argument of `Session`, and the fields of `Answer`, `Actor`, `Run`.
 - [Another simulator](../concepts/02-another-simulator.md): who does what, who owns the time.
-- The protocol: [Another simulator](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/external-simulator.md) in RobotIK, for a client in another language.
+- The protocol: [Another simulator](https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/10-external-simulator.md) in RobotIK, for a client in another language.

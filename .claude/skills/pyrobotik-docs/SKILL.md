@@ -51,7 +51,7 @@ Put a fact in one place and link to it. The root README.md has a
 documentation table and the shortest example of each level: keep it in
 sync. The YAML files (world, scenario, experiment, story) and the protocol
 are documented in RobotIK: link its pages on GitHub
-(`https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/scenario-file.md`),
+(`https://github.com/Lecrapouille/Robotik/blob/master/doc/reference/04-scenario-file.md`),
 never copy them. doc/reference/glossary.md links each RobotIK word to the
 RobotIK glossary and defines only the Python words.
 
