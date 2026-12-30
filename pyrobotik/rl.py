@@ -63,7 +63,8 @@ class VectorEnv:
 
     One call of `step` steps every copy: Python crosses into C++ once, not `count` times. The arrays it returns are
     views on the buffers of RobotIK: copy them to keep them after the next step. A copy whose episode ends starts
-    again at once, with the next seed; its observation is then the one of the new episode.
+    again at once, with the next seed; its observation is then the one of the new episode, and
+    `infos[i]["final_observation"]` is the last one of the old episode.
 
     Example:
         >>> import numpy as np
@@ -181,6 +182,8 @@ class VectorEnv:
         self._observations = np.ctypeslib.as_array(observations, shape=(n, self.observation_size))
         self._rewards = np.ctypeslib.as_array(rewards_buffer, shape=(n,))
         self._ends = np.ctypeslib.as_array(ends, shape=(n,))
+        final = _native.check_pointer(library.rk_pool_final_observations(self._pointer), "VectorEnv")
+        self._final_observations = np.ctypeslib.as_array(final, shape=(n, self.observation_size))
         # Last: a view that reads the scenes of the copies needs their number.
         _viewer.adopt(view, self)
         _viewer.adopt(own, self)
@@ -229,7 +232,9 @@ class VectorEnv:
         Returns:
             observations (num_envs, observation_size), rewards (num_envs,), terminated (num_envs,) True where the
             scenario ended, truncated (num_envs,) True where `max_steps` cut the episode, and a dict per copy:
-            `{"end": "success"}` where an episode ended.
+            `{"end": "success", "final_observation": array}` where an episode ended, empty elsewhere. The array is
+            what the copy saw at the end, before it started again: an algorithm that estimates the value of a state
+            needs it where `truncated` is True, because the task was not over.
         """
         np = _numpy()
         self._actions[:] = np.clip(np.asarray(actions, dtype=np.float32).reshape(self._actions.shape),
@@ -241,7 +246,8 @@ class VectorEnv:
         ends = self._ends
         terminated = (ends == SUCCESS) | (ends == FAILURE)
         truncated = (ends == TIME_LIMIT) | (ends == ABORTED)
-        infos = [{"end": ENDS[int(end)]} if end else {} for end in ends]
+        infos = [{"end": ENDS[int(end)], "final_observation": self._final_observations[i].copy()} if end else {}
+                 for i, end in enumerate(ends)]
         return self._observations, self._rewards, terminated, truncated, infos
 
     def camera(self, name: str) -> Any:
@@ -414,7 +420,9 @@ class Environment(_Base):  # type: ignore[misc,valid-type]
     def step(self, action: Any) -> tuple[Any, float, bool, bool, dict[str, Any]]:
         """Command the joints for one control period."""
         observations, rewards, terminated, truncated, infos = self._vector.step(_numpy().asarray(action)[None, :])
-        return observations[0].copy(), float(rewards[0]), bool(terminated[0]), bool(truncated[0]), infos[0]
+        # The copy already started again: the end of an episode is what it saw before.
+        observation = infos[0].get("final_observation", observations[0]).copy()
+        return observation, float(rewards[0]), bool(terminated[0]), bool(truncated[0]), infos[0]
 
     def render(self) -> Any:
         """With `"rgb_array"`: the picture of the scenario now. With `"human"`: draw the window now. None
