@@ -81,6 +81,7 @@ _SIGNATURES: dict[str, tuple[Any, list[Any]]] = {
     "rk_pool_buffers": (c_int, [c_void_p, POINTER(POINTER(ctypes.c_float)), POINTER(POINTER(ctypes.c_float)),
                                POINTER(POINTER(ctypes.c_float)), POINTER(POINTER(c_uint8)),
                                POINTER(POINTER(c_uint8))]),
+    "rk_pool_final_observations": (POINTER(ctypes.c_float), [c_void_p]),
     "rk_pool_reset": (c_int, [c_void_p]),
     "rk_pool_step": (c_int, [c_void_p]),
     "rk_pool_joint_names": (c_char_p, [c_void_p]),
@@ -159,7 +160,9 @@ def library() -> ctypes.CDLL:
             "RobotIK and PyRobotIK of the same release"
         )
     for name, (result, arguments) in _SIGNATURES.items():
-        function = getattr(loaded, name)
+        function = getattr(loaded, name, None)
+        if function is None:
+            raise RobotikError(f"{path} has no function {name}: build a newer RobotIK (make robotik-c)")
         function.restype = result
         function.argtypes = arguments
     _library = loaded

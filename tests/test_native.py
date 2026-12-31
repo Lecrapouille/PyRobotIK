@@ -146,3 +146,24 @@ def test_a_vector_env_refuses_a_scenario_whose_skills_hold_the_robot(plugins):
     scenario = plugins / "PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"
     with pytest.raises(rk.RobotikError, match="reserves 'robot.arm'.*joint1"):
         rk.rl.VectorEnv(scenario, count=2, threads=2)
+
+
+def test_the_end_of_an_episode_is_kept(plugins):
+    np = pytest.importorskip("numpy")
+    with rk.rl.VectorEnv(plugins / "HelloWorld/scenarios/hello.scenario.yaml", count=2, max_steps=3) as env:
+        env.reset()
+        target = np.full((2, env.action_size), 0.3, dtype=np.float32)
+        for _ in range(3):
+            observations, _, _, truncated, infos = env.step(target)
+        assert truncated.all()
+        moved = infos[1]["final_observation"]
+        assert abs(moved[0]) > abs(observations[1, 0]), "the row holds the start of the next episode"
+    # One copy with the API of Gymnasium: the last step gives the last observation.
+    env = rk.rl.Environment(plugins / "HelloWorld/scenarios/hello.scenario.yaml", max_steps=3)
+    try:
+        env.reset(seed=0)
+        for _ in range(3):
+            observation, _, _, truncated, _ = env.step(target[0])
+        assert truncated and abs(observation[0]) > 0.01
+    finally:
+        env.close()

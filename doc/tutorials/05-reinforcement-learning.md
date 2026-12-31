@@ -51,7 +51,7 @@ array([-1.130643, -1.130643, -1.130643, -1.130643], dtype=float32)
 
 One `step` is one action held for 0.05 s (`control_period`), that is 5 steps of physics. The 100 steps of the 128 copies (12 800 actions, 64 000 steps of physics) take about one second: the copies run in the C++ threads of RobotIK, and Python crosses into C++ once per step, not 128 times. The arrays are views on the memory of RobotIK: copy them (`observations.copy()`) to keep them after the next step.
 
-A copy whose episode ends starts again at once with the next seed. `terminated[i]` tells that the scenario of copy `i` ended; `truncated[i]`, that `max_steps` cut it; `infos[i]["end"]` says how (`"success"`, `"failure"`, `"time limit"`, `"aborted"`).
+A copy whose episode ends starts again at once with the next seed. `terminated[i]` tells that the scenario of copy `i` ended; `truncated[i]`, that `max_steps` cut it; `infos[i]["end"]` says how (`"success"`, `"failure"`, `"time limit"`, `"aborted"`). `observations[i]` is then the start of the next episode, and `infos[i]["final_observation"]` the end of the old one: an algorithm needs it to value an episode that was cut.
 
 ## 🎲 Learn by random search
 

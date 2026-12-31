@@ -291,7 +291,7 @@ A scenario that reads pictures (`PickAndPlace/scenarios/pick_and_place_vision.rl
 | `num_envs`, `action_size`, `observation_size` | The sizes |
 | `joint_names`, `action_low`, `action_high` | The joints the actions command, and their limits |
 | `reset()` | Start every copy; returns the observations, shape (`num_envs`, `observation_size`) |
-| `step(actions)` | `actions` of shape (`num_envs`, `action_size`): the target of each joint. Returns `observations, rewards, terminated, truncated, infos`; `infos[i]["end"]` is `"success"`, `"failure"`, `"time limit"` or `"aborted"` where an episode ended |
+| `step(actions)` | `actions` of shape (`num_envs`, `action_size`): the target of each joint. Returns `observations, rewards, terminated, truncated, infos`; `infos[i]["end"]` is `"success"`, `"failure"`, `"time limit"` or `"aborted"` where an episode ended, and `infos[i]["final_observation"]` what the copy saw at that moment |
 | `action_space`, `observation_space` | Boxes of Gymnasium (needs gymnasium) |
 | `camera(name)` | What the camera `name` of the robot sees in every copy: a numpy array (`num_envs`, height, width, 3) of uint8, black for a copy without a picture yet. None while no copy has one: after `reset` and the first `step`, or always for a scenario that reads no picture (`perception: truth`) |
 | `picture(width=640, height=480)` | A picture of the copies shown from the camera of the view: copy 0, or the whole grid |
